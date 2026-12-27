@@ -123,6 +123,60 @@
                 </div>
             </div>
 
+            <!-- 滑坡演示模拟 - 下拉菜单 -->
+            <div class="collapsible-menu">
+                <div class="menu-header active" onclick="toggleMenu(this)">
+                    <span>🏔️ 滑坡演示模拟（安全系数模型）</span>
+                    <span class="menu-toggle-icon">▼</span>
+                </div>
+                <div class="menu-content active">
+                    <div class="menu-items">
+                        <div id="demoScen" class="flex flex-wrap gap-1.5"></div>
+                        <div class="flex items-end justify-between mt-2">
+                            <div>
+                                <div class="text-xs text-slate-400">安全系数 FS（&lt;1 失稳）</div>
+                                <div id="demoFs" class="text-3xl font-bold leading-none">–</div>
+                            </div>
+                            <div id="demoStatus" class="font-bold">稳定</div>
+                        </div>
+                        <canvas id="demoSection" width="640" height="400" class="w-full rounded-lg mt-2" style="background:rgba(15,23,42,0.6)"></canvas>
+                        <canvas id="demoChart" width="640" height="300" class="w-full rounded-lg mt-2" style="background:rgba(15,23,42,0.6)"></canvas>
+                        <div class="flex gap-4 flex-wrap text-xs text-slate-300 mt-2">
+                            <span>时间 <b id="demoT">0</b> h</span>
+                            <span>累计雨量 <b id="demoRain">0</b> mm</span>
+                            <span>饱和度 <b id="demoM">15%</b></span>
+                            <span>孔隙水压力 <b id="demoU">0</b> kPa</span>
+                        </div>
+                        <div class="flex gap-2 items-center mt-2">
+                            <button id="demoPlay" class="btn-ai" style="flex:2;width:auto;min-width:0">▶ 播放 72 小时</button>
+                            <button id="demoReset" class="px-3 py-2 rounded-lg bg-slate-700 text-slate-200 text-sm" style="flex:1;width:auto;min-width:0">重置</button>
+                        </div>
+                        <div id="demoVerdict" class="text-xs text-slate-400 mt-1"></div>
+                        <div class="slider-container">
+                            <label><span>坡角</span> <span><span id="demoBetaVal">32</span>°</span></label>
+                            <input type="range" id="demoBeta" min="20" max="45" step="1" value="32">
+                        </div>
+                        <div class="slider-container">
+                            <label><span>降雨强度</span> <span><span id="demoRainRateVal">25</span> mm/h</span></label>
+                            <input type="range" id="demoRainRate" min="0" max="60" step="1" value="25">
+                        </div>
+                        <div class="slider-container">
+                            <label><span>降雨时长</span> <span><span id="demoDurVal">24</span> h</span></label>
+                            <input type="range" id="demoDur" min="6" max="48" step="2" value="24">
+                        </div>
+                        <div class="slider-container">
+                            <label><span>植被覆盖</span> <span><span id="demoVegVal">60</span>%</span></label>
+                            <input type="range" id="demoVeg" min="0" max="100" step="5" value="60">
+                        </div>
+                        <label class="flex items-center gap-2 text-xs text-slate-300 mt-1">
+                            <input type="checkbox" id="demoDrainage"> 排水工程（截水沟+排水孔）
+                        </label>
+                        <div id="demoDesc" class="text-xs text-slate-400 mt-2"></div>
+                        <div class="text-xs text-slate-500 mt-1">无限边坡模型教学演示，参数为典型量级，非工程预测。3D 地形按同一模型逐像素计算 FS 上色。</div>
+                    </div>
+                </div>
+            </div>
+
             <!-- 环境与生态仿真渲染 - 下拉菜单 -->
             <div class="collapsible-menu">
                 <div class="menu-header active" onclick="toggleMenu(this)">
@@ -151,7 +205,7 @@
                             <select id="textureMode" class="bg-slate-800 text-white rounded p-1 outline-none">
                                 <option value="satellite">🛰️ 卫星真实遥感影像</option>
                                 <option value="procedural">🏔️ 智能高程分层渲染</option>
-                                <option value="riskMap">🌪️ AI 灾害热力风险图</option>
+                                <option value="riskMap">🏔️ 安全系数 FS 风险图（演示模型）</option>
                             </select>
                         </div>
 
