@@ -195,3 +195,25 @@ window.initDemoPanel = function () {
     }
     requestAnimationFrame(loop);
 };
+
+// 供大模型交互层调用：应用一条已校验指令并播放
+window.applyDemoCommand = function (cmd) {
+    S.scen = cmd.scen; S.beta = cmd.beta; S.rainRate = cmd.rainRate;
+    S.dur = cmd.dur; S.veg = cmd.veg; S.drainage = cmd.drainage;
+    tNow = 0; syncInputs(); update();
+    const btn = $('demoPlay');
+    if (btn && !playing) btn.click();
+};
+// 当前参数 + 模拟结果摘要（讲解生成/问答的上下文，数字全部来自模型计算）
+window.getDemoState = function () {
+    const p = SCENARIOS[S.scen];
+    const fsMin = Math.min(...series.map(x => x.fs));
+    const satPeak = Math.max(...series.map(x => x.m));
+    return {
+        scen: S.scen, scenarioName: p.name, beta: S.beta, rainRate: S.rainRate,
+        dur: S.dur, veg: S.veg, drainage: S.drainage,
+        fsInit: +series[0].fs.toFixed(2), fsMin: +fsMin.toFixed(2),
+        failT: failT === null ? null : +failT.toFixed(1),
+        satPeak: +satPeak.toFixed(2), rainTotal: Math.round(S.rainRate * S.dur)
+    };
+};

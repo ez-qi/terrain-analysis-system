@@ -10,6 +10,7 @@ import './render3d.js';
 import './aiAgent.js';
 import './rainSystem.js';
 import './demoPanel.js';
+import './llmPanel.js';
 
 // 共享变量声明 — 通过 window.* 跨模块共享（不使用 let+window 双绑定）
 window.map2d = undefined;
@@ -295,6 +296,7 @@ window.onload = async () => {
     window.initThree();
     window.initRainSystem();
     window.initDemoPanel?.();
+    window.initLlmPanel?.();
 
     window.raycaster = new THREE.Raycaster();
     window.mouse = new THREE.Vector2();
