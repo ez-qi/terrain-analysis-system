@@ -39,6 +39,7 @@ uniform float uTanPhi;        // 演示模型：tan(内摩擦角)
 uniform float uGammaZ;        // 演示模型：容重×土层厚 (kPa)
 uniform float uWaterRatio;    // 演示模型：γw/γ
 uniform float uExaggeration;  // 垂直夸张系数（坡角校正）
+uniform float uFsOverlayAlpha; // 卫星+FS叠加浓度 0~1
 
 void main() {
     vec3 baseColor;
@@ -47,30 +48,31 @@ void main() {
     // 1. 提取坡度 (0.0=平地, 1.0=90度垂直峭壁)
     float slope = 1.0 - max(0.0, dot(norm, vec3(0.0, 1.0, 0.0))); 
 
-    if (uTextureMode > 1.5) {
-        // ==========================================
+    // 无限边坡安全系数（与演示面板同一模型，逐像素按自身坡角计算）
+    // 法线 y 分量 = cos(视觉坡角)；除以垂直夸张系数还原真实坡角
+    float cosBv = clamp(norm.y, 0.05, 1.0);
+    float tanB = sqrt(max(0.0, 1.0 - cosBv * cosBv)) / cosBv / max(uExaggeration, 0.1);
+    float cosB = 1.0 / sqrt(1.0 + tanB * tanB);
+    float sinB = tanB * cosB;
+    float poreU = uSaturation * uWaterRatio * uGammaZ * cosB * cosB;
+    float fs = (uSoilC + (uGammaZ * cosB * cosB - poreU) * uTanPhi)
+             / max(uGammaZ * sinB * cosB, 0.001);
+    fs = clamp(fs, 0.4, 2.0);
+    // FS 设色：>=1.3 安全绿 → 1.1 黄 → 1.0 橙 → <0.9 红
+    vec3 safeColor = vec3(0.1, 0.7, 0.2);
+    vec3 warnColor = vec3(0.9, 0.8, 0.1);
+    vec3 dangerColor = vec3(0.9, 0.1, 0.1);
+    vec3 riskColor = mix(dangerColor, warnColor, smoothstep(0.9, 1.1, fs));
+    riskColor = mix(riskColor, safeColor, smoothstep(1.1, 1.3, fs));
+
+    if (uTextureMode > 2.5) {
+        // 模式4：卫星影像打底 + FS 风险色叠加
+        // 安全区叠加淡（看清真实地貌），危险区叠加浓（红色警示）
+        vec3 satColor = texture2D(uSatelliteTex, vUv).rgb;
+        float overlay = mix(0.78, 0.12, smoothstep(0.9, 1.35, fs)) * uFsOverlayAlpha;
+        baseColor = mix(satColor, riskColor, overlay);
+    } else if (uTextureMode > 1.5) {
         // 模式3：安全系数 FS 风险图（滑坡演示模型）
-        // ==========================================
-        
-        // 无限边坡安全系数（与演示面板同一模型，逐像素按自身坡角计算）
-        // 法线 y 分量 = cos(视觉坡角)；除以垂直夸张系数还原真实坡角
-        float cosBv = clamp(norm.y, 0.05, 1.0);
-        float tanB = sqrt(max(0.0, 1.0 - cosBv * cosBv)) / cosBv / max(uExaggeration, 0.1);
-        float cosB = 1.0 / sqrt(1.0 + tanB * tanB);
-        float sinB = tanB * cosB;
-        float poreU = uSaturation * uWaterRatio * uGammaZ * cosB * cosB;
-        float fs = (uSoilC + (uGammaZ * cosB * cosB - poreU) * uTanPhi)
-                 / max(uGammaZ * sinB * cosB, 0.001);
-        fs = clamp(fs, 0.4, 2.0);
-
-        // FS 设色：>=1.3 安全绿 → 1.1 黄 → 1.0 橙 → <0.9 红
-        vec3 safeColor = vec3(0.1, 0.7, 0.2);
-        vec3 warnColor = vec3(0.9, 0.8, 0.1);
-        vec3 dangerColor = vec3(0.9, 0.1, 0.1);
-        vec3 riskColor = mix(dangerColor, warnColor, smoothstep(0.9, 1.1, fs));
-        riskColor = mix(riskColor, safeColor, smoothstep(1.1, 1.3, fs));
-
-        // 与地形灰度叠加保留立体凹凸阴影感
         float gray = dot(vec3(0.38, 0.31, 0.21), vec3(0.333));
         baseColor = mix(vec3(gray), riskColor, 0.85);
 
