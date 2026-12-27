@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch src/app.js",
-    "start": "node src/app.js"
+    "start": "node src/app.js",
+    "test": "node --test test/cache.test.mjs test/demService.test.mjs test/tileCache.test.mjs"
   },
   "dependencies": {
     "compression": "^1.8.1",
