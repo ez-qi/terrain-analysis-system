@@ -123,6 +123,29 @@
                 </div>
             </div>
 
+            <!-- 大模型交互 - 下拉菜单 -->
+            <div class="collapsible-menu">
+                <div class="menu-header active" onclick="toggleMenu(this)">
+                    <span>🤖 大模型交互（自然语言模拟）</span>
+                    <span class="menu-toggle-icon">▼</span>
+                </div>
+                <div class="menu-content active">
+                    <div class="menu-items">
+                        <div id="llmMessages" class="flex flex-col gap-2 overflow-y-auto pr-1" style="max-height:260px"></div>
+                        <div id="llmPresets" class="flex flex-wrap gap-1.5 mt-2">
+                            <button class="px-2 py-1 rounded-full text-xs border border-slate-600 bg-slate-700 text-slate-300" style="width:auto">模拟花岗岩残积土山坡下三天暴雨</button>
+                            <button class="px-2 py-1 rounded-full text-xs border border-slate-600 bg-slate-700 text-slate-300" style="width:auto">如果植被全没了呢</button>
+                            <button class="px-2 py-1 rounded-full text-xs border border-slate-600 bg-slate-700 text-slate-300" style="width:auto">打开排水工程再试一次</button>
+                        </div>
+                        <div class="flex gap-2 mt-2">
+                            <input id="llmInput" type="text" placeholder="用一句话描述想模拟的场景…" class="flex-1 min-w-0 px-3 py-2 rounded-lg bg-slate-800 text-slate-100 text-sm outline-none border border-slate-700">
+                            <button id="llmSend" class="btn-ai" style="flex:0 0 auto;width:auto;min-width:64px">发送</button>
+                        </div>
+                        <div class="text-xs text-slate-500 mt-1">大模型负责理解指令与讲解，安全系数由机理模型计算；断网时自动切换本地规则解析。</div>
+                    </div>
+                </div>
+            </div>
+
             <!-- 滑坡演示模拟 - 下拉菜单 -->
             <div class="collapsible-menu">
                 <div class="menu-header active" onclick="toggleMenu(this)">

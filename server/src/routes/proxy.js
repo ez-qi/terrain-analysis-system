@@ -9,6 +9,8 @@ const router = Router();
  * Body: { prompt: string, type?: "geo" | "eco" }
  *   type="geo" (默认): 地名→经纬度解析
  *   type="eco"       : 生态灾害分析
+ *   type="command"   : 自然语言指令 → 结构化模拟参数
+ *   type="explain"   : 结构化模拟结果 → 讲解/问答（数字注入，禁止编造）
  */
 router.post('/ai', async (req, res, next) => {
   try {
@@ -34,7 +36,17 @@ router.post('/ai', async (req, res, next) => {
     "soil": "该地常见的土壤类型(如黄壤、红壤等)",
     "vegTrend": "主要植被带类型及南北坡差异",
     "baseVegCoverage": 0.85
-}`
+}`,
+      command: `你是滑坡机理模拟系统的指令解析器。把用户的话翻译成模拟参数，只输出 JSON，不输出其它文字。
+当前状态（增量修改时以此为基础，只改用户提到的字段）：见用户消息中的【当前状态】。
+字段与范围：scenario ∈ {"residual":花岗岩残积土山坡,"loess":黄土陡坡,"gentle":缓坡丘陵}；beta 坡角20-45；rainRate 雨强mm/h 0-60；dur 降雨时长h 6-48；veg 植被覆盖% 0-100；drainage 是否排水工程 bool。
+模糊表述映射：暴雨≈25，大雨≈15，中雨≈10，小雨≈8；一天=24h，两天=48h，三天按48h上限；没植被=0，植被拉满=100。
+切换场景时 beta/veg 用该场景默认值（residual:32/60，loess:38/30，gentle:24/70），除非用户明确指定。
+若用户是在提问而非下指令（如"为什么会滑"），输出 {"action":"answer","reply":"基于当前状态的简短回答"}，回答只能使用【当前状态】中的数字，不得编造。
+下指令时输出：{"action":"simulate","scenario":"...","beta":数字,"rainRate":数字,"dur":数字,"veg":数字,"drainage":bool,"reply":"一句话确认你将模拟什么"}`,
+      explain: `你是滑坡机理模拟系统的讲解员。用户消息中给出结构化模拟结果（JSON），请生成一段 120 字以内的中文讲解。
+要求：只使用给定数字，禁止编造或推算新数字；讲清三点：发生了什么（何时失稳或未失稳）、为什么（降雨入渗→饱和度上升→孔隙水压力增大→抗剪强度下降）、什么措施有用（如结果含对比信息）。
+只输出 JSON：{"reply":"讲解文字"}`
     };
 
     const response = await fetch('https://api.deepseek.com/chat/completions', {
