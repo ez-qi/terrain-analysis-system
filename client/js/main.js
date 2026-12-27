@@ -9,6 +9,7 @@ import './map2d.js';
 import './render3d.js';
 import './aiAgent.js';
 import './rainSystem.js';
+import './demoPanel.js';
 
 // 共享变量声明 — 通过 window.* 跨模块共享（不使用 let+window 双绑定）
 window.map2d = undefined;
@@ -219,6 +220,12 @@ async function generate3DTerrain() {
             uWaterHeight: { value: initialWaterHeight },
             uPrecipitation: { value: parseFloat(document.getElementById('precipitation')?.value || 0) },
             uBaseVeg: { value: 0.7 },
+            uSaturation: { value: 0.15 },
+            uSoilC: { value: 13.6 },
+            uTanPhi: { value: Math.tan(28 * Math.PI / 180) },
+            uGammaZ: { value: 17 * 3.5 },
+            uWaterRatio: { value: 9.81 / 17 },
+            uExaggeration: { value: exaggeration },
             uTime: { value: 0.0 }
         },
         extensions: { derivatives: true }
@@ -260,6 +267,7 @@ async function generate3DTerrain() {
         window.rainSystemInstance?.setOpacity(1.0);
     }
 
+    window.applyDemoUniforms?.();
     loadingEl.style.display = 'none'; // 此时资源全部就绪，关闭加载遮罩
     window.isFirstRender = false;
 
@@ -274,6 +282,7 @@ window.onload = async () => {
     window.initLeafletMap();
     window.initThree();
     window.initRainSystem();
+    window.initDemoPanel?.();
 
     window.raycaster = new THREE.Raycaster();
     window.mouse = new THREE.Vector2();
