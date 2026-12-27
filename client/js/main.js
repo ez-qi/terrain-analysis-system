@@ -1,6 +1,7 @@
-﻿// 系统核心 Orchestrator 驱动控制器（ESM 入口）
+// 系统核心 Orchestrator 驱动控制器（ESM 入口）
 
-// 导入所有模块
+// 导入所有模块（vendor 必须最先：挂载全局 THREE / L 并引入样式）
+import './vendor.js';
 import './config.js';
 import './shaders.js';
 import './terrainEngine.js';

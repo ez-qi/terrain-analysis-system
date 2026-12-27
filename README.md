@@ -55,6 +55,8 @@ npm install && npm start          # Express 同时提供静态文件和 API
 
 浏览器打开 `http://localhost:3001`
 
+后端测试：`cd server && npm test`（node:test）。`client/dist/` 是构建产物，不提交 Git，部署前需先 `npm run build`。
+
 ## 功能说明
 
 | 功能 | 说明 |
@@ -71,7 +73,7 @@ npm install && npm start          # Express 同时提供静态文件和 API
 
 | 层级 | 技术 |
 |---|---|
-| 前端构建 | Vite + 原生 JavaScript (ES Module) |
+| 前端构建 | Vite + 原生 JavaScript (ES Module)，Three.js / Leaflet / Tailwind 均由 npm 依赖打包（无 CDN） |
 | 2D 地图 | Leaflet |
 | 3D 渲染 | Three.js |
 | 后端 | Node.js + Express |

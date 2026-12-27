@@ -494,13 +494,6 @@
              // 同步预测淹没高度显示
              const predictEl = document.getElementById('waterHeightPredictDisplay');
              if (predictEl) predictEl.innerText = waterLevelAccum.toFixed(1);
-             const newWater = Math.min(parseFloat(waterSlider.max), predictedHeight);
-             waterSlider.value = newWater;
-             window.updateWaterPlane(newWater);
-
-             // 同步预测淹没高度显示
-             const predictEl = document.getElementById('waterHeightPredictDisplay');
-             if (predictEl) predictEl.innerText = newWater.toFixed(1);
          }
          updateRainUI();
      }
