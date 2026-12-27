@@ -3,7 +3,7 @@
 // 地形每个像素按自身坡角计算 FS 上色（shaders.js 模式3）。
 import { SCENARIOS, simulateSlope } from './slopeModel.js';
 
-const S = { scen: 'residual', beta: 32, rainRate: 25, dur: 24, veg: 60, drainage: false };
+const S = { scen: 'residual', beta: 32, rainRate: 25, dur: 24, veg: 60, drainage: false, overlay: 100 };
 let tNow = 0, playing = false, lastTs = null, series = [], failT = null;
 const $ = id => document.getElementById(id);
 
@@ -27,6 +27,7 @@ window.applyDemoUniforms = function () {
     set('uWaterRatio', 9.81 / p.gamma);
     const exEl = document.getElementById('exaggeration');
     set('uExaggeration', exEl ? parseFloat(exEl.value) || 1.5 : 1.5);
+    set('uFsOverlayAlpha', S.overlay / 100);
 };
 
 function drawSection() {
@@ -124,6 +125,7 @@ function render() {
     $('demoRainRateVal').textContent = S.rainRate;
     $('demoDurVal').textContent = S.dur;
     $('demoVegVal').textContent = S.veg;
+    const ov = $('demoOverlayVal'); if (ov) ov.textContent = S.overlay;
     $('demoDesc').textContent = p.desc + '（土层 ' + p.z + 'm，c′=' + p.c + ' kPa，φ′=' + p.phi + '°，入渗上限 ' + p.Ks + ' mm/h）';
     document.querySelectorAll('#demoScen button').forEach(b => {
         const on = b.dataset.k === S.scen;
@@ -157,7 +159,7 @@ window.initDemoPanel = function () {
         b.onclick = () => { S.scen = k; S.beta = v.beta; S.veg = v.veg; tNow = 0; syncInputs(); update(); };
         scenDiv.appendChild(b);
     });
-    [['demoBeta', 'beta'], ['demoRainRate', 'rainRate'], ['demoDur', 'dur'], ['demoVeg', 'veg']]
+    [['demoBeta', 'beta'], ['demoRainRate', 'rainRate'], ['demoDur', 'dur'], ['demoVeg', 'veg'], ['demoOverlay', 'overlay']]
         .forEach(([id, key]) => $(id).addEventListener('input', e => { S[key] = +e.target.value; update(); }));
     $('demoDrainage').addEventListener('change', e => { S.drainage = e.target.checked; update(); });
     $('demoReset').onclick = () => { tNow = 0; playing = false; $('demoPlay').textContent = '▶ 播放 72 小时'; render(); };
@@ -167,7 +169,7 @@ window.initDemoPanel = function () {
         $('demoPlay').textContent = playing ? '⏸ 暂停' : '▶ 播放 72 小时';
         // 演示播放时切到 FS 风险图，并让降雨粒子配合
         const tm = $('textureMode');
-        if (playing && tm && tm.value !== 'riskMap') { tm.value = 'riskMap'; window.generate3DTerrain?.(); }
+        if (playing && tm && tm.value !== 'riskMap' && tm.value !== 'satelliteFs') { tm.value = 'riskMap'; window.generate3DTerrain?.(); }
         const precip = $('precipitation');
         if (precip) precip.value = S.rainRate;
         if (window.rainSystemInstance) {

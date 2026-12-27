@@ -171,6 +171,10 @@
                         <label class="flex items-center gap-2 text-xs text-slate-300 mt-1">
                             <input type="checkbox" id="demoDrainage"> 排水工程（截水沟+排水孔）
                         </label>
+                        <div class="slider-container">
+                            <label><span>卫星叠加浓度（叠加模式）</span> <span><span id="demoOverlayVal">100</span>%</span></label>
+                            <input type="range" id="demoOverlay" min="0" max="100" step="5" value="100">
+                        </div>
                         <div id="demoDesc" class="text-xs text-slate-400 mt-2"></div>
                         <div class="text-xs text-slate-500 mt-1">无限边坡模型教学演示，参数为典型量级，非工程预测。3D 地形按同一模型逐像素计算 FS 上色。</div>
                     </div>
@@ -206,6 +210,7 @@
                                 <option value="satellite">🛰️ 卫星真实遥感影像</option>
                                 <option value="procedural">🏔️ 智能高程分层渲染</option>
                                 <option value="riskMap">🏔️ 安全系数 FS 风险图（演示模型）</option>
+                                <option value="satelliteFs">🛰️🏔️ 卫星影像 + FS 风险叠加</option>
                             </select>
                         </div>
 

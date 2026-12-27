@@ -108,16 +108,26 @@ function loadSatelliteTexture(material) {
             staticUrl,
             function (texture) {
                 material.uniforms.uSatelliteTex.value = texture;
-                material.uniforms.uTextureMode.value = 1.0;
+                // 叠加模式保持 3.0，纯卫星模式 1.0
+                material.uniforms.uTextureMode.value =
+                    document.getElementById('textureMode').value === 'satelliteFs' ? 3.0 : 1.0;
                 material.needsUpdate = true;
                 resolve(true);
             },
             undefined,
             function (err) {
                 console.warn(err);
-                window.showBanner("天地图资源获取失败，本地已自动降级为智能高程分层纹理", true);
-                document.getElementById('textureMode').value = 'procedural';
-                material.uniforms.uTextureMode.value = 0.0;
+                const tmEl = document.getElementById('textureMode');
+                if (tmEl.value === 'satelliteFs') {
+                    // 叠加模式拿不到卫星图时降级为纯 FS 风险图，演示不中断
+                    window.showBanner("天地图卫星图获取失败，已降级为纯 FS 风险图", true);
+                    tmEl.value = 'riskMap';
+                    material.uniforms.uTextureMode.value = 2.0;
+                } else {
+                    window.showBanner("天地图资源获取失败，本地已自动降级为智能高程分层纹理", true);
+                    tmEl.value = 'procedural';
+                    material.uniforms.uTextureMode.value = 0.0;
+                }
                 resolve(false);
             }
         );
@@ -205,6 +215,7 @@ async function generate3DTerrain() {
     let textureModeEnum = 0.0;
     if (textureMode === 'satellite') textureModeEnum = 1.0;
     else if (textureMode === 'riskMap') textureModeEnum = 2.0;
+    else if (textureMode === 'satelliteFs') textureModeEnum = 3.0;
 
     const terrainMaterial = new THREE.ShaderMaterial({
         vertexShader: window.terrainVertexShader,
@@ -226,6 +237,7 @@ async function generate3DTerrain() {
             uGammaZ: { value: 17 * 3.5 },
             uWaterRatio: { value: 9.81 / 17 },
             uExaggeration: { value: exaggeration },
+            uFsOverlayAlpha: { value: 1.0 },
             uTime: { value: 0.0 }
         },
         extensions: { derivatives: true }
@@ -255,7 +267,7 @@ async function generate3DTerrain() {
     // ==========================================
     // 强制等待：如果需要卫星贴图，必须等待下载完成再关闭Loading遮罩
     // ==========================================
-    if (textureMode === 'satellite') {
+    if (textureMode === 'satellite' || textureMode === 'satelliteFs') {
         await loadSatelliteTexture(terrainMaterial);
     }
 
