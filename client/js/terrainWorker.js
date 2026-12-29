@@ -1,6 +1,7 @@
 // client/js/terrainWorker.js
 // 纯数学 Worker：接收高程数据 + 参数，输出几何体 TypedArray。
 // 禁止引用 THREE.* —— 只做数学计算。
+import { slopeDegAt } from './terrainSlope.js';
 
 function hash(x, y) {
     let h = Math.sin(x * 12.1 + y * 37.7) * 437.54;
@@ -50,13 +51,14 @@ function interpolateHeight(u, v, grid, gridSize) {
  *   x ∈ [-size/2, size/2], y=height(上), z ∈ [-size/2, size/2]
  * 顶点排列：gridSize+1 行 × gridSize+1 列，逐行（z 从 +size/2 到 -size/2）逐列（x 从 -size/2 到 +size/2）。
  */
-function buildGeometry(elevationGrid, gridSize, size, exaggeration, activeLat, activeLon) {
+function buildGeometry(elevationGrid, gridSize, size, exaggeration, activeLat, activeLon, sideMetersX, sideMetersZ) {
     const segs = gridSize;
     const vertsPerSide = segs + 1;
     const vertexCount = vertsPerSide * vertsPerSide;
     const positions = new Float32Array(vertexCount * 3);
     const uvs = new Float32Array(vertexCount * 2);
     const normals = new Float32Array(vertexCount * 3);
+    const slopeDeg = new Float32Array(vertexCount);
     const indices = new Uint16Array(segs * segs * 6);
 
     let minHeight = Infinity;
@@ -64,6 +66,26 @@ function buildGeometry(elevationGrid, gridSize, size, exaggeration, activeLat, a
 
     // 推断 elevationGrid 的实际边长（与原 main.js 一致，interpolateHeight 用 sqrt(len)）
     const elevGridSize = elevationGrid ? (Math.sqrt(elevationGrid.length) | 0) : gridSize;
+
+    // 统一的高度函数：顶点高度与坡度中心差分共用，保证与几何体一致
+    const heightAt = (u, v) => {
+        let height = 0.0;
+        if (elevationGrid) {
+            height = interpolateHeight(u, v, elevationGrid, elevGridSize);
+            // 与原 main.js 一致：detailIntensity 调制
+            const detailIntensity = Math.min(1.0, height / 1000.0);
+            height += fbm(u * 15.0 + activeLon, v * 15.0 + activeLat) * 35.0 * detailIntensity;
+        } else {
+            const macroBase = fbm(u * 3.0 + activeLon * 2.3, v * 3.0 + activeLat * 1.7) * 600.0;
+            const microDetail = fbm(u * 12.0 - activeLon, v * 12.0 - activeLat) * 45.0;
+            height = Math.max(5.0, macroBase + microDetail);
+        }
+        return height;
+    };
+
+    // 地面实际边长（米）；缺失时退化为与选区一致的默认值（meshSize 2400 → 11.13km）
+    const spanX = sideMetersX > 0 ? sideMetersX : 11132;
+    const spanZ = sideMetersZ > 0 ? sideMetersZ : 11132;
 
     // 生成顶点
     for (let r = 0; r < vertsPerSide; r++) {
@@ -74,23 +96,16 @@ function buildGeometry(elevationGrid, gridSize, size, exaggeration, activeLat, a
             const x = (u - 0.5) * size;
             const z = (v - 0.5) * size;
 
-            let height = 0.0;
-            if (elevationGrid) {
-                height = interpolateHeight(u, v, elevationGrid, elevGridSize);
-                // 与原 main.js 一致：detailIntensity 调制
-                const detailIntensity = Math.min(1.0, height / 1000.0);
-                height += fbm(u * 15.0 + activeLon, v * 15.0 + activeLat) * 35.0 * detailIntensity;
-            } else {
-                const macroBase = fbm(u * 3.0 + activeLon * 2.3, v * 3.0 + activeLat * 1.7) * 600.0;
-                const microDetail = fbm(u * 12.0 - activeLon, v * 12.0 - activeLat) * 45.0;
-                height = Math.max(5.0, macroBase + microDetail);
-            }
+            const height = heightAt(u, v);
 
             positions[i * 3] = x;
             positions[i * 3 + 1] = height * exaggeration;
             positions[i * 3 + 2] = z;
             uvs[i * 2] = u;
             uvs[i * 2 + 1] = v;
+
+            // 真实坡角（度）：用高度函数中心差分 + 地面实际间距，不受网格坐标压缩影响
+            slopeDeg[i] = slopeDegAt(heightAt, u, v, segs, spanX, spanZ);
 
             // min/max 记录原始 height（未乘 exaggeration），与原 main.js 一致
             if (height < minHeight) minHeight = height;
@@ -140,19 +155,20 @@ function buildGeometry(elevationGrid, gridSize, size, exaggeration, activeLat, a
         normals[i + 2] = nz / len;
     }
 
-    return { positions, normals, uvs, indices, minHeight, maxHeight };
+    return { positions, normals, uvs, indices, slopeDeg, minHeight, maxHeight };
 }
 
 self.onmessage = (e) => {
-    const { type, elevation, gridSize, size, exaggeration, activeLat, activeLon } = e.data;
+    const { type, elevation, gridSize, size, exaggeration, activeLat, activeLon, sideMetersX, sideMetersZ } = e.data;
     if (type !== 'build') return;
     try {
-        const result = buildGeometry(elevation, gridSize, size, exaggeration, activeLat, activeLon);
+        const result = buildGeometry(elevation, gridSize, size, exaggeration, activeLat, activeLon, sideMetersX, sideMetersZ);
         self.postMessage(result, [
             result.positions.buffer,
             result.normals.buffer,
             result.uvs.buffer,
-            result.indices.buffer
+            result.indices.buffer,
+            result.slopeDeg.buffer
         ]);
     } catch (err) {
         self.postMessage({ error: err.message });

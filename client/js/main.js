@@ -11,6 +11,7 @@ import './aiAgent.js';
 import './rainSystem.js';
 import './demoPanel.js';
 import './llmPanel.js';
+import { selectionGroundSpans } from './terrainSlope.js';
 
 // 共享变量声明 — 通过 window.* 跨模块共享（不使用 let+window 双绑定）
 window.map2d = undefined;
@@ -182,18 +183,20 @@ async function generate3DTerrain() {
     window.scene3d.add(window.terrainSidesGroup);
 
     // 通过 WebWorker 异步构建几何体数据（失败回退主线程同步）
+    const groundSpans = selectionGroundSpans(window.activeLat, parseFloat(document.getElementById('meshSize').value));
     const geomData = await buildTerrainGeometryAsync(
         window.fetchedElevationGrid, gridSize, size, exaggeration,
-        window.activeLat, window.activeLon
+        window.activeLat, window.activeLon, groundSpans.x, groundSpans.z
     );
 
-    const { positions, normals, uvs, indices, minHeight, maxHeight } = geomData;
+    const { positions, normals, uvs, indices, slopeDeg, minHeight, maxHeight } = geomData;
 
     // 组装 Three.js BufferGeometry
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
     geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geometry.setAttribute('aSlopeDeg', new THREE.BufferAttribute(slopeDeg, 1));
     geometry.setIndex(new THREE.BufferAttribute(indices, 1));
 
     let spacing = parseFloat(document.getElementById('contourSpacing').value);

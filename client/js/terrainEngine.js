@@ -1,4 +1,5 @@
 // 三维空间高程数据解算与插值引擎模块
+import { slopeDegAt } from './terrainSlope.js';
 
 let elevationGridSize = 10;
 
@@ -127,9 +128,9 @@ function getTerrainWorker() {
 /**
  * 异步构建地形几何体数据（Worker 线程）。
  * 失败时回退到主线程同步生成（保证功能不退化）。
- * @returns {Promise<{positions: Float32Array, normals: Float32Array, uvs: Float32Array, indices: Uint16Array, minHeight: number, maxHeight: number}>}
+ * @returns {Promise<{positions: Float32Array, normals: Float32Array, uvs: Float32Array, indices: Uint16Array, slopeDeg: Float32Array, minHeight: number, maxHeight: number}>}
  */
-function buildTerrainGeometryAsync(elevationGrid, gridSize, size, exaggeration, activeLat, activeLon) {
+function buildTerrainGeometryAsync(elevationGrid, gridSize, size, exaggeration, activeLat, activeLon, sideMetersX, sideMetersZ) {
     return new Promise((resolve) => {
         let settled = false;
         const worker = getTerrainWorker();
@@ -141,7 +142,7 @@ function buildTerrainGeometryAsync(elevationGrid, gridSize, size, exaggeration, 
             worker.removeEventListener('error', onError);
             if (e.data && e.data.error) {
                 console.warn('Worker 几何体生成失败，回退主线程:', e.data.error);
-                resolve(buildTerrainGeometrySync(elevationGrid, gridSize, size, exaggeration, activeLat, activeLon));
+                resolve(buildTerrainGeometrySync(elevationGrid, gridSize, size, exaggeration, activeLat, activeLon, sideMetersX, sideMetersZ));
             } else {
                 resolve(e.data);
             }
@@ -152,7 +153,7 @@ function buildTerrainGeometryAsync(elevationGrid, gridSize, size, exaggeration, 
             worker.removeEventListener('message', onMessage);
             worker.removeEventListener('error', onError);
             console.warn('Worker 异常，回退主线程:', err.message || err);
-            resolve(buildTerrainGeometrySync(elevationGrid, gridSize, size, exaggeration, activeLat, activeLon));
+            resolve(buildTerrainGeometrySync(elevationGrid, gridSize, size, exaggeration, activeLat, activeLon, sideMetersX, sideMetersZ));
         };
 
         worker.addEventListener('message', onMessage);
@@ -164,7 +165,9 @@ function buildTerrainGeometryAsync(elevationGrid, gridSize, size, exaggeration, 
             size,
             exaggeration,
             activeLat,
-            activeLon
+            activeLon,
+            sideMetersX,
+            sideMetersZ
         }, []);  // 输入不转移（主线程仍需保留 elevationGrid）
     });
 }
@@ -173,19 +176,18 @@ function buildTerrainGeometryAsync(elevationGrid, gridSize, size, exaggeration, 
  * 主线程同步回退实现（与 terrainWorker.js buildGeometry 算法一致）。
  * 用 THREE.PlaneGeometry + 修改 positions + computeVertexNormals，保持原行为。
  */
-function buildTerrainGeometrySync(elevationGrid, gridSize, size, exaggeration, activeLat, activeLon) {
+function buildTerrainGeometrySync(elevationGrid, gridSize, size, exaggeration, activeLat, activeLon, sideMetersX, sideMetersZ) {
     const geometry = new THREE.PlaneGeometry(size, size, gridSize, gridSize);
     geometry.rotateX(-Math.PI / 2);
     const positions = geometry.attributes.position.array;
     const count = positions.length / 3;
+    const slopeDeg = new Float32Array(count);
     let minHeight = Infinity;
     let maxHeight = -Infinity;
 
-    for (let i = 0; i < count; i++) {
-        const xCoord = positions[i * 3];
-        const zCoord = positions[i * 3 + 2];
-        const u = (xCoord + size / 2) / size;
-        const v = (zCoord + size / 2) / size;
+    const spanX = sideMetersX > 0 ? sideMetersX : 11132;
+    const spanZ = sideMetersZ > 0 ? sideMetersZ : 11132;
+    const heightAt = (u, v) => {
         let height = 0.0;
         if (elevationGrid) {
             height = interpolateHeight(u, v, elevationGrid);
@@ -196,7 +198,17 @@ function buildTerrainGeometrySync(elevationGrid, gridSize, size, exaggeration, a
             const microDetail = fbm(u * 12.0 - activeLon, v * 12.0 - activeLat) * 45.0;
             height = Math.max(5.0, macroBase + microDetail);
         }
+        return height;
+    };
+
+    for (let i = 0; i < count; i++) {
+        const xCoord = positions[i * 3];
+        const zCoord = positions[i * 3 + 2];
+        const u = (xCoord + size / 2) / size;
+        const v = (zCoord + size / 2) / size;
+        const height = heightAt(u, v);
         positions[i * 3 + 1] = height * exaggeration;
+        slopeDeg[i] = slopeDegAt(heightAt, u, v, gridSize, spanX, spanZ);
         if (height < minHeight) minHeight = height;
         if (height > maxHeight) maxHeight = height;
     }
@@ -209,6 +221,7 @@ function buildTerrainGeometrySync(elevationGrid, gridSize, size, exaggeration, a
         normals: new Float32Array(normals),
         uvs: new Float32Array(uvs),
         indices: indices instanceof Uint16Array ? indices : new Uint16Array(indices),
+        slopeDeg,
         minHeight,
         maxHeight
     };
