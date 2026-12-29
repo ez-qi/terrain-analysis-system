@@ -338,6 +338,8 @@ async function generate3DTerrain() {
 
     window.camera3d.position.set(size * 0.9, size * 0.9, size * 0.9);
     window.controls3d.target.set(0, (minHeight + maxHeight) * 0.5 * exaggeration, 0);
+    // 视距上/下限与远裁剪面随选区尺寸、地形高差动态更新（防止滚轮无限后退把地形缩没）
+    window.updateViewportBounds?.(size, minHeight * exaggeration, maxHeight * exaggeration);
     window.controls3d.update();
 
     setupRainParticles();

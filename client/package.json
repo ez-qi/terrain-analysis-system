@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test test/slopeModel.test.mjs test/commandParser.test.mjs test/slopeScale.test.mjs test/satelliteAlign.test.mjs test/terrainField.test.mjs"
+    "test": "node --test test/slopeModel.test.mjs test/commandParser.test.mjs test/slopeScale.test.mjs test/satelliteAlign.test.mjs test/terrainField.test.mjs test/cameraBounds.test.mjs"
   },
   "devDependencies": {
     "autoprefixer": "^10.7.1",
