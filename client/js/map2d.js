@@ -31,10 +31,11 @@ function drawSelectionBox(lat, lon) {
     }
     const meshPhysicalSize = parseFloat(document.getElementById('meshSize').value);
     const mapDelta = (meshPhysicalSize / 2400) * 0.05;
-    
+    const mapLonDelta = mapDelta / Math.cos(lat * Math.PI / 180); // 地面正方形选框
+
     const bounds = [
-        [lat - mapDelta, lon - mapDelta],
-        [lat + mapDelta, lon + mapDelta]
+        [lat - mapDelta, lon - mapLonDelta],
+        [lat + mapDelta, lon + mapLonDelta]
     ];
     window.selectionRect = L.rectangle(bounds, {color: "#e94560", weight: 1.5, fillOpacity: 0.1}).addTo(window.map2d);
     window.map2d.panTo([lat, lon]);

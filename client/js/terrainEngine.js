@@ -34,12 +34,15 @@ async function fetchOpenMeteoFallback(centerLat, centerLon) {
     const lats = [];
     const lons = [];
     const meshPhysicalSize = parseFloat(document.getElementById('meshSize').value);
-    const halfRange = (meshPhysicalSize / 2400) * 0.05;
+    const halfLatDeg = (meshPhysicalSize / 2400) * 0.05;
+    const halfLonDeg = halfLatDeg / Math.cos(centerLat * Math.PI / 180); // 地面正方形
 
     for (let i = 0; i < size; i++) {
-        const lat = (centerLat + halfRange) - (i / (size - 1)) * (halfRange * 2);
+        // 行约定与 demService / interpolateHeight / uv.y 一致：第 0 行 = 南侧 latMin（v=0, uv.y=0=图像底部），
+        // 旧代码第 0 行取北侧 latMax 会导致山体本身南北颠倒。
+        const lat = (centerLat - halfLatDeg) + (i / (size - 1)) * (halfLatDeg * 2);
         for (let j = 0; j < size; j++) {
-            const lon = (centerLon - halfRange) + (j / (size - 1)) * (halfRange * 2);
+            const lon = (centerLon - halfLonDeg) + (j / (size - 1)) * (halfLonDeg * 2);
             lats.push(lat.toFixed(5));
             lons.push(lon.toFixed(5));
         }

@@ -29,6 +29,8 @@ uniform vec3 uContourColor;
 uniform float uContourLineWidth; 
 uniform float uTextureMode; 
 uniform sampler2D uSatelliteTex;
+uniform vec2 uSatUvOffset; // 卫星图 UV 子窗口偏移（精确裁剪到地面正方形选区）
+uniform vec2 uSatUvScale;  // 卫星图 UV 子窗口缩放
 uniform vec3 uSunDirection;      
 
 uniform float uWaterHeight; 
@@ -70,10 +72,11 @@ void main() {
     vec3 riskColor = mix(dangerColor, warnColor, smoothstep(0.9, 1.1, fs));
     riskColor = mix(riskColor, safeColor, smoothstep(1.1, 1.3, fs));
 
+    vec2 satUv = clamp(vUv * uSatUvScale + uSatUvOffset, 0.001, 0.999);
     if (uTextureMode > 2.5) {
         // 模式4：卫星影像打底 + FS 风险色叠加
         // 安全区叠加淡（看清真实地貌），危险区叠加浓（红色警示）
-        vec3 satColor = texture2D(uSatelliteTex, vUv).rgb;
+        vec3 satColor = texture2D(uSatelliteTex, satUv).rgb;
         float overlay = mix(0.78, 0.12, smoothstep(0.9, 1.35, fs)) * uFsOverlayAlpha;
         baseColor = mix(satColor, riskColor, overlay);
     } else if (uTextureMode > 1.5) {
@@ -82,7 +85,7 @@ void main() {
         baseColor = mix(vec3(gray), riskColor, 0.85);
 
     } else if (uTextureMode > 0.5) {
-        baseColor = texture2D(uSatelliteTex, vUv).rgb;
+        baseColor = texture2D(uSatelliteTex, satUv).rgb;
     } else {
         vec3 dirtColor = vec3(0.38, 0.31, 0.21);
         vec3 grassColor = vec3(0.19, 0.45, 0.16);

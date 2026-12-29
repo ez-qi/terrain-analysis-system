@@ -30,7 +30,7 @@ export function slopeDegAt(heightAt, u, v, gridSize, sideMetersX, sideMetersZ) {
  */
 export function selectionGroundSpans(centerLat, meshSize) {
     const halfLatDeg = (meshSize / 2400) * 0.05;
-    const halfLonDeg = halfLatDeg;
+    const halfLonDeg = halfLatDeg / Math.cos(centerLat * Math.PI / 180); // 地面正方形选区
     const cosLat = Math.cos(centerLat * Math.PI / 180);
     return {
         x: 2 * halfLonDeg * 111320 * cosLat,

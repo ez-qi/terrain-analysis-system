@@ -12,6 +12,7 @@ import './rainSystem.js';
 import './demoPanel.js';
 import './llmPanel.js';
 import { selectionGroundSpans } from './terrainSlope.js';
+import { selectionSideMeters, candidateSatelliteZooms, computeSelectionUvWindow, isPlaceholderImageStats } from './satelliteAlign.js';
 
 // 共享变量声明 — 通过 window.* 跨模块共享（不使用 let+window 双绑定）
 window.map2d = undefined;
@@ -88,60 +89,87 @@ function updateContourWidth(width) {
 }
 
 // ==========================================
-// 卫星贴图：静态图统一低精度（国内外一致，避免比例失衡）
+// 卫星贴图：地面正方形选区 + 非空白 zoom 自适应 + Plate Carrée UV 子窗口裁剪
 // ==========================================
 function loadSatelliteTexture(material) {
-    return new Promise((resolve) => {
-        const loadingEl = document.getElementById('loading');
-        loadingEl.style.display = 'flex';
-        document.getElementById('loadingTitle').innerText = "正在拉取卫星影像";
-        document.getElementById('loadingText').innerText = "正在向天地图获取遥感贴图...";
+    const meshPhysicalSize = parseFloat(document.getElementById('meshSize').value);
+    const centerLat = window.activeLat, centerLon = window.activeLon;
+    const groundSideM = selectionSideMeters(meshPhysicalSize);
+    const isOverseas = centerLat < 18 || centerLat > 54 || centerLon < 73 || centerLon > 135;
+    const candidates = candidateSatelliteZooms(centerLat, groundSideM, isOverseas);
 
-        // 动态 zoom：贴图覆盖范围 ≈ 选区范围，比例正确
-        // 公式：z = log2(360 × 111000 / meshSize)，约束 [12, 15]
-        // 国内按选区尺寸动态匹配精度；国外固定 12（天地图国外高 zoom 覆盖差）
-        const meshPhysicalSize = parseFloat(document.getElementById('meshSize').value);
-        let optimalZoom = Math.round(Math.log2(360 * 111000 / meshPhysicalSize));
-        optimalZoom = Math.min(15, Math.max(12, optimalZoom));
+    const fallback = (msg) => {
+        window.showBanner(msg, true);
+        const tmEl = document.getElementById('textureMode');
+        material.uniforms.uSatUvOffset.value.set(0, 0);
+        material.uniforms.uSatUvScale.value.set(1, 1);
+        if (tmEl.value === 'satelliteFs') {
+            tmEl.value = 'riskMap';
+            material.uniforms.uTextureMode.value = 2.0;
+        } else {
+            tmEl.value = 'procedural';
+            material.uniforms.uTextureMode.value = 0.0;
+        }
+        window.syncOverlayVisibility?.();
+        return false;
+    };
 
-        // 边界框：纬度 18-54，经度 73-135（中国大陆主体 + 海南 + 台湾）
-        const isOverseas = window.activeLat < 18 || window.activeLat > 54 ||
-                           window.activeLon < 73 || window.activeLon > 135;
-        if (isOverseas) optimalZoom = 12;  // 国外固定 12，高 zoom 天地图返回空白
-
-        const staticUrl = `/api/tiles/static?lon=${window.activeLon}&lat=${window.activeLat}&zoom=${optimalZoom}`;
-
-        const loader = new THREE.TextureLoader();
-        loader.setCrossOrigin('anonymous');
-        loader.load(
-            staticUrl,
-            function (texture) {
-                material.uniforms.uSatelliteTex.value = texture;
-                // 叠加模式保持 3.0，纯卫星模式 1.0
-                material.uniforms.uTextureMode.value =
-                    document.getElementById('textureMode').value === 'satelliteFs' ? 3.0 : 1.0;
-                material.needsUpdate = true;
-                resolve(true);
-            },
-            undefined,
-            function (err) {
-                console.warn(err);
-                const tmEl = document.getElementById('textureMode');
-                if (tmEl.value === 'satelliteFs') {
-                    // 叠加模式拿不到卫星图时降级为纯 FS 风险图，演示不中断
-                    window.showBanner("天地图卫星图获取失败，已降级为纯 FS 风险图", true);
-                    tmEl.value = 'riskMap';
-                    material.uniforms.uTextureMode.value = 2.0;
-                } else {
-                    window.showBanner("天地图资源获取失败，本地已自动降级为智能高程分层纹理", true);
-                    tmEl.value = 'procedural';
-                    material.uniforms.uTextureMode.value = 0.0;
+    // 拉一张静态图并检测是否为天地图灰白占位图；占位图自动尝试更低 zoom（不写死国外=12）
+    const tryLoadAtZoom = (zoom) => new Promise((resolve) => {
+        const url = `/api/tiles/static?lon=${centerLon}&lat=${centerLat}&zoom=${zoom}`;
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = img.width; canvas.height = img.height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0);
+                const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                const colors = new Set();
+                let s = 0, s2 = 0, n = 0;
+                for (let i = 0; i < d.length; i += 64) {
+                    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                    s += lum; s2 += lum * lum; n++;
+                    colors.add((d[i] >> 3) * 1024 + (d[i + 1] >> 3) * 32 + (d[i + 2] >> 3));
                 }
-                window.syncOverlayVisibility?.();
-                resolve(false);
+                const mean = s / n, std = Math.sqrt(Math.max(0, s2 / n - mean * mean));
+                if (isPlaceholderImageStats({ std, approxColors: colors.size })) {
+                    resolve({ zoom, placeholder: true });
+                    return;
+                }
+                resolve({ zoom, placeholder: false, canvas });
+            } catch (e) {
+                resolve({ zoom, placeholder: true });
             }
-        );
+        };
+        img.onerror = () => resolve({ zoom, placeholder: true });
+        img.src = url;
     });
+
+    return (async () => {
+        material.uniforms.uSatUvOffset.value.set(0, 0);
+        material.uniforms.uSatUvScale.value.set(1, 1);
+        for (const z of candidates) {
+            const res = await tryLoadAtZoom(z);
+            if (res.placeholder) {
+                console.warn(`天地图 zoom=${z} 为空白/占位图，尝试更低 zoom`);
+                continue;
+            }
+            const tex = new THREE.CanvasTexture(res.canvas);
+            tex.needsUpdate = true;
+            material.uniforms.uSatelliteTex.value = tex;
+            const uvw = computeSelectionUvWindow(centerLat, centerLon, meshPhysicalSize, res.zoom);
+            material.uniforms.uSatUvOffset.value.set(uvw.offsetU, uvw.offsetV);
+            material.uniforms.uSatUvScale.value.set(uvw.scaleU, uvw.scaleV);
+            material.uniforms.uTextureMode.value =
+                document.getElementById('textureMode').value === 'satelliteFs' ? 3.0 : 1.0;
+            material.needsUpdate = true;
+            window.lastSatelliteInfo = { zoom: res.zoom, uvWindow: uvw, coverageSideMeters: uvw.deltaDeg * 111320 };
+            return true;
+        }
+        return fallback('天地图各精度均为空白图，已自动降级');
+    })();
 }
 
 // ==========================================
@@ -239,6 +267,8 @@ async function generate3DTerrain() {
             uContourLineWidth: { value: contourLineWidth },
             uTextureMode: { value: textureModeEnum },
             uSatelliteTex: { value: new THREE.Texture() },
+            uSatUvOffset: { value: new THREE.Vector2(0, 0) },
+            uSatUvScale: { value: new THREE.Vector2(1, 1) },
             uSunDirection: { value: sunVector },
             uWaterHeight: { value: initialWaterHeight },
             uPrecipitation: { value: 0 },

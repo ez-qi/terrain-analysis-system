@@ -63,8 +63,8 @@ test('旧算法（把网格单位当米）会把 10° 坡放大到约 39°，新
     assert.ok(oldSlope > 30 && oldSlope < 43, `old=${oldSlope}`);
 });
 
-test('selectionGroundSpans：南北方为 2×halfDeg×111320，东西按 cos(纬度) 缩', () => {
+test('selectionGroundSpans：地面正方形选区，东西与南北地面边长相等', () => {
     const s = selectionGroundSpans(35.3606, 2400);
     assert.ok(Math.abs(s.z - 11132) < 5, `z=${s.z}`);
-    assert.ok(Math.abs(s.x - 11132 * Math.cos(35.3606 * Math.PI / 180)) < 5, `x=${s.x}`);
+    assert.ok(Math.abs(s.x - s.z) < 1e-6, `地面正方形应 x===z，实际 x=${s.x}, z=${s.z}`);
 });
