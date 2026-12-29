@@ -91,26 +91,24 @@ function updateContourWidth(width) {
 // ==========================================
 // 卫星贴图：地面正方形选区 + 非空白 zoom 自适应 + Plate Carrée UV 子窗口裁剪
 // ==========================================
-function loadSatelliteTexture(material) {
+function loadSatelliteTexture(material, requestedMode) {
     const meshPhysicalSize = parseFloat(document.getElementById('meshSize').value);
     const centerLat = window.activeLat, centerLon = window.activeLon;
+    const mode = requestedMode || document.getElementById('textureMode').value;
     const groundSideM = selectionSideMeters(meshPhysicalSize);
     const isOverseas = centerLat < 18 || centerLat > 54 || centerLon < 73 || centerLon > 135;
     const candidates = candidateSatelliteZooms(centerLat, groundSideM, isOverseas);
 
     const fallback = (msg) => {
-        window.showBanner(msg, true);
-        const tmEl = document.getElementById('textureMode');
+        // 只改本材质 uniform，不改全局下拉框（防止过期异步请求回写 UI 状态）
         material.uniforms.uSatUvOffset.value.set(0, 0);
         material.uniforms.uSatUvScale.value.set(1, 1);
-        if (tmEl.value === 'satelliteFs') {
-            tmEl.value = 'riskMap';
-            material.uniforms.uTextureMode.value = 2.0;
-        } else {
-            tmEl.value = 'procedural';
-            material.uniforms.uTextureMode.value = 0.0;
+        material.uniforms.uTextureMode.value = mode === 'satelliteFs' ? 2.0 : 0.0;
+        material.needsUpdate = true;
+        if (mode === document.getElementById('textureMode').value) {
+            window.showBanner(msg, true);
+            window.syncOverlayVisibility?.();
         }
-        window.syncOverlayVisibility?.();
         return false;
     };
 
@@ -162,8 +160,7 @@ function loadSatelliteTexture(material) {
             const uvw = computeSelectionUvWindow(centerLat, centerLon, meshPhysicalSize, res.zoom);
             material.uniforms.uSatUvOffset.value.set(uvw.offsetU, uvw.offsetV);
             material.uniforms.uSatUvScale.value.set(uvw.scaleU, uvw.scaleV);
-            material.uniforms.uTextureMode.value =
-                document.getElementById('textureMode').value === 'satelliteFs' ? 3.0 : 1.0;
+            material.uniforms.uTextureMode.value = mode === 'satelliteFs' ? 3.0 : 1.0;
             material.needsUpdate = true;
             window.lastSatelliteInfo = { zoom: res.zoom, uvWindow: uvw, coverageSideMeters: uvw.deltaDeg * 111320 };
             return true;
@@ -173,83 +170,40 @@ function loadSatelliteTexture(material) {
 }
 
 // ==========================================
-// 核心优化2：使用 async/await 彻底解决模型白屏卡顿问题
+// 核心优化2：并行拉取 DEM 与卫星贴图 + 递增请求序号防旧请求覆盖新地形
 // ==========================================
+let terrainLoadSeq = 0;
+
+function disposeTemporaryMaterial(material) {
+    if (!material) return;
+    const tex = material.uniforms?.uSatelliteTex?.value;
+    if (tex && typeof tex.dispose === 'function') tex.dispose();
+    material.dispose();
+}
+
 async function generate3DTerrain() {
+    const seq = ++terrainLoadSeq;
+    const tStart = performance.now();
     const loadingEl = document.getElementById('loading');
     loadingEl.style.display = 'flex';
     document.getElementById('loadingTitle').innerText = "空间地形解析中...";
-    document.getElementById('loadingText').innerText = `正在向高程库获取坐标 [${window.activeLon.toFixed(3)}, ${window.activeLat.toFixed(4)}] 的真实DEM网格...`;
+    document.getElementById('loadingText').innerText = "正在并行获取真实高程 DEM 与卫星遥感贴图...";
 
-    // 1. 获取高程数据
-    window.fetchedElevationGrid = await fetchRealElevation(window.activeLat, window.activeLon);
-
+    // 快照本次请求的参数与选区（异步过程中用户切换地点不影响本次计算一致性）
+    const lat = window.activeLat, lon = window.activeLon, name = window.activeName;
     const gridSize = parseInt(document.getElementById('gridSize').value);
     const exaggeration = parseFloat(document.getElementById('exaggeration').value);
     const contourColor = document.getElementById('contourColor').value;
     const textureMode = document.getElementById('textureMode').value;
     const size = parseFloat(document.getElementById('meshSize').value);
     const contourLineWidth = parseFloat(document.getElementById('contourLineWidth').value);
-
-    // 清理旧资源
-    if (window.terrainMesh) {
-        window.scene3d.remove(window.terrainMesh);
-        window.terrainMesh.geometry.dispose();
-        window.terrainMesh.material.dispose();
-    }
-    if (window.terrainSidesGroup) {
-        window.scene3d.remove(window.terrainSidesGroup);
-        window.terrainSidesGroup.traverse(child => {
-            if (child.geometry) child.geometry.dispose();
-            if (child.material) {
-                if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
-                else child.material.dispose();
-            }
-        });
-    }
-    window.terrainSidesGroup = new THREE.Group();
-    window.scene3d.add(window.terrainSidesGroup);
-
-    // 通过 WebWorker 异步构建几何体数据（失败回退主线程同步）
-    const groundSpans = selectionGroundSpans(window.activeLat, parseFloat(document.getElementById('meshSize').value));
-    const geomData = await buildTerrainGeometryAsync(
-        window.fetchedElevationGrid, gridSize, size, exaggeration,
-        window.activeLat, window.activeLon, groundSpans.x, groundSpans.z
-    );
-
-    const { positions, normals, uvs, indices, slopeDeg, minHeight, maxHeight } = geomData;
-
-    // 组装 Three.js BufferGeometry
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-    geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-    geometry.setAttribute('aSlopeDeg', new THREE.BufferAttribute(slopeDeg, 1));
-    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
-
-    let spacing = parseFloat(document.getElementById('contourSpacing').value);
-    const isAuto = document.getElementById('autoContourSpacing').checked;
-
-    if (isAuto) {
-        const heightDiff = maxHeight - minHeight;
-        let autoSpacing = Math.max(5.0, heightDiff / 25.0);
-        if (autoSpacing > 15.0) autoSpacing = Math.ceil(autoSpacing / 10.0) * 10.0;
-        else autoSpacing = Math.ceil(autoSpacing / 5.0) * 5.0;
-
-        spacing = autoSpacing;
-        document.getElementById('contourSpacing').value = spacing;
-        document.getElementById('contourSpacingVal').innerText = `${spacing.toFixed(0)} 米(自动适配)`;
-    }
-
     const azimuthVal = parseFloat(document.getElementById('lightAzimuth').value);
+
     const phi = (90 - 45) * Math.PI / 180;
     const theta = azimuthVal * Math.PI / 180;
     const sunVector = new THREE.Vector3(
-        Math.sin(phi) * Math.sin(theta),
-        Math.cos(phi),
-        Math.sin(phi) * Math.cos(theta)
+        Math.sin(phi) * Math.sin(theta), Math.cos(phi), Math.sin(phi) * Math.cos(theta)
     ).normalize();
-
     const initialWaterHeight = parseFloat(document.getElementById('waterHeight').value) * exaggeration;
 
     let textureModeEnum = 0.0;
@@ -257,12 +211,13 @@ async function generate3DTerrain() {
     else if (textureMode === 'riskMap') textureModeEnum = 2.0;
     else if (textureMode === 'satelliteFs') textureModeEnum = 3.0;
 
+    // 先构建材质对象，不挂载场景；DEM 与卫星贴图立即并行发起（Promise.all 语义）
     const terrainMaterial = new THREE.ShaderMaterial({
         vertexShader: window.terrainVertexShader,
         fragmentShader: window.terrainFragmentShader,
         uniforms: {
             uShowContours: { value: 1.0 },
-            uContourSpacing: { value: spacing * exaggeration },
+            uContourSpacing: { value: parseFloat(document.getElementById('contourSpacing').value) * exaggeration },
             uContourColor: { value: new THREE.Color(contourColor) },
             uContourLineWidth: { value: contourLineWidth },
             uTextureMode: { value: textureModeEnum },
@@ -285,50 +240,127 @@ async function generate3DTerrain() {
         extensions: { derivatives: true }
     });
 
+    const tDem0 = performance.now();
+    const demPromise = window.fetchRealElevation(lat, lon);
+    const tSat0 = performance.now();
+    const satPromise = (textureMode === 'satellite' || textureMode === 'satelliteFs')
+        ? loadSatelliteTexture(terrainMaterial, textureMode)
+        : Promise.resolve(false);
+    const satMsPromise = satPromise.then(v => ({ satMs: Math.round(performance.now() - tSat0), ok: v }));
+
+    // 1. 等待 DEM
+    const fetchedElevation = await demPromise;
+    const demMs = Math.round(performance.now() - tDem0);
+    if (seq !== terrainLoadSeq) { disposeTemporaryMaterial(terrainMaterial); return; } // 已有更新请求，丢弃过期结果
+    window.fetchedElevationGrid = fetchedElevation;
+
+    // 2. WebWorker 构建几何体
+    const groundSpans = selectionGroundSpans(lat, size);
+    const tGeom0 = performance.now();
+    const geomData = await window.buildTerrainGeometryAsync(
+        fetchedElevation, gridSize, size, exaggeration,
+        lat, lon, groundSpans.x, groundSpans.z
+    );
+    const geomMs = Math.round(performance.now() - tGeom0);
+    if (seq !== terrainLoadSeq) { disposeTemporaryMaterial(terrainMaterial); return; }
+
+    const { positions, normals, uvs, indices, slopeDeg, minHeight, maxHeight } = geomData;
+    const effGridSize = geomData.gridSize || gridSize;
+
+    let spacing = parseFloat(document.getElementById('contourSpacing').value);
+    const isAuto = document.getElementById('autoContourSpacing').checked;
+    if (isAuto) {
+        const heightDiff = maxHeight - minHeight;
+        let autoSpacing = Math.max(5.0, heightDiff / 25.0);
+        if (autoSpacing > 15.0) autoSpacing = Math.ceil(autoSpacing / 10.0) * 10.0;
+        else autoSpacing = Math.ceil(autoSpacing / 5.0) * 5.0;
+        spacing = autoSpacing;
+        document.getElementById('contourSpacing').value = spacing;
+        document.getElementById('contourSpacingVal').innerText = `${spacing.toFixed(0)} 米(自动适配)`;
+    }
+    terrainMaterial.uniforms.uContourSpacing.value = spacing * exaggeration;
+
+    // 3. 等待并行中的卫星贴图也完成后，再原子替换场景中的地形（期间保留旧地形不闪空）
+    const { satMs } = await satMsPromise;
+    if (seq !== terrainLoadSeq) { disposeTemporaryMaterial(terrainMaterial); return; }
+
+    // 清理旧资源并替换
+    if (window.terrainMesh) {
+        window.scene3d.remove(window.terrainMesh);
+        window.terrainMesh.geometry.dispose();
+        window.terrainMesh.material.dispose();
+    }
+    if (window.terrainSidesGroup) {
+        window.scene3d.remove(window.terrainSidesGroup);
+        window.terrainSidesGroup.traverse(child => {
+            if (child.geometry) child.geometry.dispose();
+            if (child.material) {
+                if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+                else child.material.dispose();
+            }
+        });
+    }
+    window.terrainSidesGroup = new THREE.Group();
+    window.scene3d.add(window.terrainSidesGroup);
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geometry.setAttribute('aSlopeDeg', new THREE.BufferAttribute(slopeDeg, 1));
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1)); // Three 自动识别 Uint16 / Uint32
+
     window.terrainMesh = new THREE.Mesh(geometry, terrainMaterial);
     window.terrainMesh.material.wireframe = document.getElementById('showWireframe').checked;
     window.scene3d.add(window.terrainMesh);
 
-    buildTerrainSidesAndBottom(positions, gridSize, size, minHeight * exaggeration, maxHeight * exaggeration);
+    buildTerrainSidesAndBottom(positions, effGridSize, size, minHeight * exaggeration, maxHeight * exaggeration);
     renderContourLabels(minHeight, maxHeight, spacing, exaggeration);
 
     const waterHeightSlider = document.getElementById('waterHeight');
     waterHeightSlider.max = Math.ceil((maxHeight - minHeight) * 0.5 + minHeight);
     updateWaterPlane(parseFloat(waterHeightSlider.value));
 
-    // UI面板数据展示
-    document.getElementById('measureName').innerText = window.activeName;
-    document.getElementById('measureStyle').innerText = window.fetchedElevationGrid ? "SRTM 真实全球高程" : "智能地形生成 (本地重建)";
-    document.getElementById('measureCoord').innerText = `${window.activeLon.toFixed(4)}, ${window.activeLat.toFixed(4)}`;
+    // UI 面板数据源标注
+    const demMeta = window.lastDemFetchMeta || {};
+    const sourceLabels = {
+        geotiff: '本地 GeoTIFF SRTM 高程',
+        terrarium: `SRTM 高程瓦片 (${demMeta.resolution}×${demMeta.resolution})`,
+        'open-meteo': `Open-Meteo 高程 (${demMeta.resolution}×${demMeta.resolution})`,
+        procedural: '程序化噪声 (高程接口全部失败)'
+    };
+    document.getElementById('measureName').innerText = name;
+    document.getElementById('measureStyle').innerText = fetchedElevation
+        ? (sourceLabels[demMeta.source] || 'SRTM 真实全球高程')
+        : '智能地形生成 (本地重建)';
+    document.getElementById('measureCoord').innerText = `${lon.toFixed(4)}, ${lat.toFixed(4)}`;
     document.getElementById('measureHeight').innerText = `${minHeight.toFixed(0)} - ${maxHeight.toFixed(0)} 米`;
 
     window.camera3d.position.set(size * 0.9, size * 0.9, size * 0.9);
     window.controls3d.target.set(0, (minHeight + maxHeight) * 0.5 * exaggeration, 0);
     window.controls3d.update();
 
-    // ==========================================
-    // 强制等待：如果需要卫星贴图，必须等待下载完成再关闭Loading遮罩
-    // ==========================================
-    if (textureMode === 'satellite' || textureMode === 'satelliteFs') {
-        await loadSatelliteTexture(terrainMaterial);
-    }
-
-    // 重建降雨粒子系统
     setupRainParticles();
-
-    // 恢复暂停时的水位状态
     if (window.rainPlaying) {
         window.rainSystemInstance?.setOpacity(1.0);
     }
 
     window.applyDemoUniforms?.();
-    loadingEl.style.display = 'none'; // 此时资源全部就绪，关闭加载遮罩
+    loadingEl.style.display = 'none';
     window.isFirstRender = false;
 
-    if (window.fetchedElevationGrid) {
-        window.showBanner(`地形生成成功！范围：${(size / 1000).toFixed(1)}千米，最大高差：${(maxHeight - minHeight).toFixed(0)}米`);
+    const totalMs = Math.round(performance.now() - tStart);
+    window.lastTerrainPerf = {
+        totalMs, demMs, satMs, geomMs, workerBuildMs: +(geomData.buildMs || 0).toFixed(2),
+        cacheHit: demMeta.cacheHit ?? null, demSource: fetchedElevation ? (demMeta.source || 'unknown') : 'procedural',
+        demResolution: demMeta.resolution || null, gridSize: effGridSize,
+        indexType: indices.constructor.name, minHeight, maxHeight
+    };
+
+    if (fetchedElevation) {
+        window.showBanner(`地形生成成功！DEM ${demMeta.resolution || '?'}×${demMeta.resolution || '?'}（${demMeta.cacheHit ? '内存缓存' : '实时获取'}），最大高差：${(maxHeight - minHeight).toFixed(0)}米`);
     } else {
-        window.showBanner(`高程接口超时，已自动适配本地程序化地形噪声渲染`);
+        window.showBanner(`高程接口全部失败（含重试），已临时回退本地程序化地形噪声`, true);
     }
 }
 
@@ -356,22 +388,34 @@ window.onload = async () => {
         if (e.key === 'Enter') doAiLocate();
     });
 
-    // 几何参数：拖动时只更新文字，松手（change）自动重建地形，不必再去找底部按钮
+    // 几何参数：标签即时刷新，地形重建统一走 120ms 防抖（连续拖动只触发一次，change 与尾随 input 合并）
+    const debouncedGenerate = (() => {
+        let timer = null;
+        return () => {
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(() => { timer = null; generate3DTerrain(); }, 120);
+        };
+    })();
+    window.scheduleGenerateTerrain = debouncedGenerate;
+
     document.getElementById('exaggeration').addEventListener('input', (e) => {
         document.getElementById('exaggerationVal').innerText = e.target.value;
+        debouncedGenerate();
     });
-    document.getElementById('exaggeration').addEventListener('change', generate3DTerrain);
+    document.getElementById('exaggeration').addEventListener('change', debouncedGenerate);
 
     document.getElementById('gridSize').addEventListener('input', (e) => {
         document.getElementById('gridSizeVal').innerText = e.target.value;
+        debouncedGenerate();
     });
-    document.getElementById('gridSize').addEventListener('change', generate3DTerrain);
+    document.getElementById('gridSize').addEventListener('change', debouncedGenerate);
 
     document.getElementById('meshSize').addEventListener('input', (e) => {
         document.getElementById('meshSizeVal').innerText = e.target.value + " 米";
         window.drawSelectionBox(window.activeLat, window.activeLon);
+        debouncedGenerate();
     });
-    document.getElementById('meshSize').addEventListener('change', generate3DTerrain);
+    document.getElementById('meshSize').addEventListener('change', debouncedGenerate);
 
     document.getElementById('contourSpacing').addEventListener('input', (e) => {
         document.getElementById('contourSpacingVal').innerText = e.target.value + " 米";
