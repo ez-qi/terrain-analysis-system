@@ -1,0 +1,119 @@
+{
+  "tag": "after",
+  "query": "",
+  "sites": {
+    "taishan": {
+      "style": "SRTM 高程瓦片 (48×48)",
+      "heightText": "123 - 1512 米",
+      "perfCold": {
+        "totalMs": 189,
+        "demMs": 96,
+        "satMs": 87,
+        "geomMs": 87,
+        "workerBuildMs": 84.2,
+        "cacheHit": false,
+        "demSource": "terrarium",
+        "demResolution": 48,
+        "gridSize": 128,
+        "indexType": "Uint16Array",
+        "minHeight": 122.59908716560382,
+        "maxHeight": 1512.310327562553
+      },
+      "repeatGenerateMs": [
+        143,
+        241,
+        243
+      ],
+      "demLen": 2304
+    },
+    "fuji": {
+      "style": "SRTM 高程瓦片 (48×48)",
+      "heightText": "203 - 3714 米",
+      "perfCold": {
+        "totalMs": 3077,
+        "demMs": 2958,
+        "satMs": 2475,
+        "geomMs": 114,
+        "workerBuildMs": 113.1,
+        "cacheHit": false,
+        "demSource": "terrarium",
+        "demResolution": 48,
+        "gridSize": 128,
+        "indexType": "Uint16Array",
+        "minHeight": 202.5630903767524,
+        "maxHeight": 3714.0412165139774
+      },
+      "repeatGenerateMs": [
+        101,
+        261,
+        244
+      ],
+      "demLen": 2304
+    }
+  },
+  "initialPerf": {
+    "perf": {
+      "totalMs": 3835,
+      "demMs": 3696,
+      "satMs": 1419,
+      "geomMs": 123,
+      "workerBuildMs": 107.6,
+      "cacheHit": false,
+      "demSource": "terrarium",
+      "demResolution": 48,
+      "gridSize": 128,
+      "indexType": "Uint16Array",
+      "minHeight": 122.59908716560382,
+      "maxHeight": 1512.310327562553
+    },
+    "style": "SRTM 高程瓦片 (48×48)",
+    "h": "123 - 1512 米"
+  },
+  "gs256": {
+    "perf": {
+      "totalMs": 316,
+      "demMs": 0,
+      "satMs": 46,
+      "geomMs": 308,
+      "workerBuildMs": 307.8,
+      "cacheHit": true,
+      "demSource": "terrarium",
+      "demResolution": 48,
+      "gridSize": 256,
+      "indexType": "Uint32Array",
+      "minHeight": 202.5630903767524,
+      "maxHeight": 3717.832953268761
+    },
+    "vertexCount": 66049,
+    "indexType": "Uint32Array",
+    "maxIndex": 66048,
+    "indicesCount": 393216,
+    "nanPos": 0
+  },
+  "rapidSwitch": {
+    "activeName": "富士山",
+    "measureName": "富士山",
+    "style": "SRTM 高程瓦片 (48×48)",
+    "h": "203 - 3714 米",
+    "perf": {
+      "totalMs": 1701,
+      "demMs": 0,
+      "satMs": 143,
+      "geomMs": 1698,
+      "workerBuildMs": 94.1,
+      "cacheHit": true,
+      "demSource": "terrarium",
+      "demResolution": 48,
+      "gridSize": 128,
+      "indexType": "Uint16Array",
+      "minHeight": 202.5630903767524,
+      "maxHeight": 3714.0412165139774
+    }
+  },
+  "debounceCount": {
+    "finalMeshSizeInDom": "5000",
+    "meshSizeAfterRapid": "5000",
+    "perfUpdated": true
+  },
+  "exceptions": []
+}

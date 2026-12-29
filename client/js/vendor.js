@@ -19,3 +19,7 @@ L.Icon.Default.mergeOptions({
     iconRetinaUrl: markerIcon2x,
     shadowUrl: markerShadow,
 });
+// Leaflet 1.9 的 Icon.Default._getIconUrl 会把 CSS 自动探测到的 imagePath（/node_modules/leaflet/dist/images/）
+// 再拼到已合并的 iconUrl 前面，dev 下得到 .../images//node_modules/.../marker-icon.png 重复路径而 404（图标裂图）。
+// 置空静态 imagePath 跳过自动探测前缀；Vite 生成的资源 URL 本身已是完整路径。
+L.Icon.Default.imagePath = '';

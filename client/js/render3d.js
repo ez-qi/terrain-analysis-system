@@ -1,5 +1,7 @@
 ﻿// Three.js 三维 WebGL 渲染管线与标准覆盖模式
 
+import { computeCameraBounds } from './cameraBounds.js';
+
 // 共享变量挂在 window 上，方便其他 ESM 模块访问
 window.scene3d = undefined;
 window.camera3d = undefined;
@@ -13,6 +15,38 @@ window.satelliteTexture = undefined;
 window.lastMinHeight = 0;
 window.lastMaxHeight = 0;
 window.isFirstRender = false;
+window.viewportBounds = undefined;
+
+// 按当前选区尺寸与地形高差动态设置相机裁剪面与 OrbitControls 视距/平移边界，
+// 解决滚轮无限后退导致地形缩小直至被远裁剪面裁掉的问题。
+function updateViewportBounds(size, minHeight = 0, maxHeight = 0) {
+    if (!window.camera3d || !window.controls3d) return null;
+    const cam = window.camera3d;
+    const controls = window.controls3d;
+    const bounds = computeCameraBounds({ size, minHeight, maxHeight, fovDeg: cam.fov });
+    window.viewportBounds = bounds;
+
+    controls.minDistance = bounds.minDistance;
+    controls.maxDistance = bounds.maxDistance;
+
+    cam.near = bounds.near;
+    cam.far = bounds.far;
+    cam.updateProjectionMatrix();
+
+    // 当前机位若落在新边界之外（如刚切换选区大小、或旧状态残留），夹回边界内
+    const offset = cam.position.clone().sub(controls.target);
+    const dist = offset.length();
+    if (dist > bounds.maxDistance) {
+        offset.setLength(bounds.maxDistance);
+        cam.position.copy(controls.target).add(offset);
+    } else if (dist < bounds.minDistance) {
+        if (dist < 1e-6) offset.set(0, 0, bounds.defaultDistance);
+        offset.setLength(bounds.minDistance);
+        cam.position.copy(controls.target).add(offset);
+    }
+    controls.update();
+    return bounds;
+}
 
 function initThree() {
     const container = document.getElementById('threeCanvas');
@@ -45,6 +79,10 @@ function initThree() {
     window.controls3d = new THREE.OrbitControls(window.camera3d, window.renderer3d.domElement);
     window.controls3d.enableDamping = true;
     window.controls3d.target.set(0, 0, 0);
+    // 初始化视距边界与裁剪面（首次地形加载完成后 main.js 会按实际 size / 高差再更新一次）
+    const meshSizeEl = document.getElementById('meshSize');
+    const initSize = meshSizeEl ? (parseFloat(meshSizeEl.value) || 2400) : 2400;
+    updateViewportBounds(initSize, 0, 0);
     window.controls3d.update();
 
     window.addEventListener('resize', onWindowResize);
@@ -70,7 +108,24 @@ function animate() {
         window.terrainMesh.material.uniforms.uTime.value += 0.01;
     }
     if (window.controls3d) window.controls3d.update();
+    clampOrbitTarget();
     if (window.renderer3d) window.renderer3d.render(window.scene3d, window.camera3d);
+}
+
+// 平移（右键/双指拖拽）目标点限制在选区水平范围与地形高程范围内，防止把地形拖出视野
+function clampOrbitTarget() {
+    const b = window.viewportBounds;
+    if (!b || !window.controls3d || !window.camera3d) return;
+    const t = window.controls3d.target;
+    const cx = Math.max(-b.panLimitXZ, Math.min(b.panLimitXZ, t.x));
+    const cy = Math.max(b.panMinY, Math.min(b.panMaxY, t.y));
+    const cz = Math.max(-b.panLimitXZ, Math.min(b.panLimitXZ, t.z));
+    const dx = cx - t.x, dy = cy - t.y, dz = cz - t.z;
+    if (dx === 0 && dy === 0 && dz === 0) return;
+    t.x = cx; t.y = cy; t.z = cz;
+    window.camera3d.position.x += dx;
+    window.camera3d.position.y += dy;
+    window.camera3d.position.z += dz;
 }
 
 function disposeGroup(group) {
@@ -515,6 +570,7 @@ function updateContourSpacing(value, finalize = false) {
 window.initThree = initThree;
 window.onCanvasClick = onCanvasClick;
 window.showBanner = showBanner;
+window.updateViewportBounds = updateViewportBounds;
 window.toggleWireframe = toggleWireframe;
 window.toggleAutoSpacing = toggleAutoSpacing;
 window.toggleLabels = toggleLabels;

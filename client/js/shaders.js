@@ -1,13 +1,16 @@
 // GPU 渲染管线自定义着色器资源 (GLSL)
 
 const terrainVertexShader = `
+attribute float aSlopeDeg; // 顶点真实坡角（度，按地面实际间距中心差分求得）
 varying vec3 vPosition;
 varying vec3 vNormal;
 varying vec2 vUv;
+varying float vSlopeDeg;
 void main() {
     vPosition = position;
     vNormal = normal;
     vUv = uv;
+    vSlopeDeg = aSlopeDeg;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `;
@@ -18,6 +21,7 @@ const terrainFragmentShader = `
 varying vec3 vPosition;
 varying vec3 vNormal;
 varying vec2 vUv;
+varying float vSlopeDeg;
 
 uniform float uShowContours;
 uniform float uContourSpacing;
@@ -25,6 +29,8 @@ uniform vec3 uContourColor;
 uniform float uContourLineWidth; 
 uniform float uTextureMode; 
 uniform sampler2D uSatelliteTex;
+uniform vec2 uSatUvOffset; // 卫星图 UV 子窗口偏移（精确裁剪到地面正方形选区）
+uniform vec2 uSatUvScale;  // 卫星图 UV 子窗口缩放
 uniform vec3 uSunDirection;      
 
 uniform float uWaterHeight; 
@@ -48,12 +54,13 @@ void main() {
     // 1. 提取坡度 (0.0=平地, 1.0=90度垂直峭壁)
     float slope = 1.0 - max(0.0, dot(norm, vec3(0.0, 1.0, 0.0))); 
 
-    // 无限边坡安全系数（与演示面板同一模型，逐像素按自身坡角计算）
-    // 法线 y 分量 = cos(视觉坡角)；除以垂直夸张系数还原真实坡角
-    float cosBv = clamp(norm.y, 0.05, 1.0);
-    float tanB = sqrt(max(0.0, 1.0 - cosBv * cosBv)) / cosBv / max(uExaggeration, 0.1);
-    float cosB = 1.0 / sqrt(1.0 + tanB * tanB);
-    float sinB = tanB * cosB;
+    // 无限边坡安全系数（与演示面板同一模型）
+    // 坡角 β 直接取顶点属性 aSlopeDeg：在 worker 里已按「地面实际间距」用高度函数中心差分算好，
+    // 避免用视觉法线反推时把 11km 的水平范围当成 2400 网格单位（坡度会被放大 4.6 倍）。
+    // 注：uExaggeration 不再参与 FS 计算（仅保留 uniform 兼容旧调用）。
+    float betaRad = clamp(vSlopeDeg, 0.5, 89.0) * 0.01745329252;
+    float cosB = cos(betaRad);
+    float sinB = sin(betaRad);
     float poreU = uSaturation * uWaterRatio * uGammaZ * cosB * cosB;
     float fs = (uSoilC + (uGammaZ * cosB * cosB - poreU) * uTanPhi)
              / max(uGammaZ * sinB * cosB, 0.001);
@@ -65,10 +72,11 @@ void main() {
     vec3 riskColor = mix(dangerColor, warnColor, smoothstep(0.9, 1.1, fs));
     riskColor = mix(riskColor, safeColor, smoothstep(1.1, 1.3, fs));
 
+    vec2 satUv = clamp(vUv * uSatUvScale + uSatUvOffset, 0.001, 0.999);
     if (uTextureMode > 2.5) {
         // 模式4：卫星影像打底 + FS 风险色叠加
         // 安全区叠加淡（看清真实地貌），危险区叠加浓（红色警示）
-        vec3 satColor = texture2D(uSatelliteTex, vUv).rgb;
+        vec3 satColor = texture2D(uSatelliteTex, satUv).rgb;
         float overlay = mix(0.78, 0.12, smoothstep(0.9, 1.35, fs)) * uFsOverlayAlpha;
         baseColor = mix(satColor, riskColor, overlay);
     } else if (uTextureMode > 1.5) {
@@ -77,7 +85,7 @@ void main() {
         baseColor = mix(vec3(gray), riskColor, 0.85);
 
     } else if (uTextureMode > 0.5) {
-        baseColor = texture2D(uSatelliteTex, vUv).rgb;
+        baseColor = texture2D(uSatelliteTex, satUv).rgb;
     } else {
         vec3 dirtColor = vec3(0.38, 0.31, 0.21);
         vec3 grassColor = vec3(0.19, 0.45, 0.16);

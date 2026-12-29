@@ -1,122 +1,251 @@
 // 三维空间高程数据解算与插值引擎模块
+// 数据链优先级：本地 GeoTIFF（后端） → Terrarium 高程瓦片（默认 48×48，无坐标点数配额） → Open-Meteo（≤20×20 后备） → 本地程序化兜底
+import { slopeDegAt } from './terrainSlope.js';
+import { buildGeometryData, interpolateHeightBicubic, computeTerrariumTileRange, sampleTerrariumGrid, decodeTerrariumRGB } from './terrainField.js';
 
-let elevationGridSize = 10;
+const TERRARIUM_Z = 11; // z=11 在 30°N 约 65m/像素，覆盖默认 23km 选区只需约 6 张 PNG
+const OM_MAX_GRID_SIZE = 20; // Open-Meteo 坐标配额限制，后备采样上限 20×20
+const OM_BATCH_SIZE = 100;  // Open-Meteo 单请求坐标上限 100
+const OM_CONCURRENCY = 2;   // 限制并发避免触发分钟级 429
 
-async function fetchRealElevation(centerLat, centerLon) {
-    const meshPhysicalSize = parseFloat(document.getElementById('meshSize').value);
-    const size = elevationGridSize;
+let elevationGridSize = 48;  // 默认 DEM 控制点网格边长（可被 setElevationGridSize / URL ?demRes= 覆盖）
+let openMeteoGridSize = 20;  // Open-Meteo 后备路径使用的网格边长
 
-    // 优先调用后端 DEM 服务
-    try {
-        const response = await fetch(
-            `/api/dem/elevation?lat=${centerLat}&lon=${centerLon}&size=${meshPhysicalSize}&resolution=${size}`
-        );
-        if (!response.ok) throw new Error('后端 DEM 请求异常');
-
-        const data = await response.json();
-        if (data.elevation && data.elevation.length > 0) {
-            return data.elevation;
-        }
-    } catch (err) {
-        console.warn('本地 DEM 服务不可用，回退到 Open-Meteo:', err.message);
+// 若 URL 带 ?demRes=10/20/48 则作为初始 DEM 采样分辨率（便于 A/B 对比与实验复现）
+try {
+    if (typeof location !== 'undefined' && location.search) {
+        const q = parseInt(new URLSearchParams(location.search).get('demRes'), 10);
+        if (q >= 4 && q <= 256) elevationGridSize = q;
     }
+} catch { /* ignore */ }
 
-    // 回退方案：从 Open-Meteo 免费 API 获取高程
-    return await fetchOpenMeteoFallback(centerLat, centerLon);
+export function setElevationGridSize(n) {
+    if (Number.isInteger(n) && n >= 4 && n <= 256) elevationGridSize = n;
+    return elevationGridSize;
+}
+export function getElevationGridSize() {
+    return elevationGridSize;
+}
+
+// ==========================================
+// 前端 DEM 内存缓存（key 含 lat / lon / size / resolution）
+// 缓存 Promise 以合并并发重复请求；若最终结果为 null 则清除缓存以便下次重试
+// ==========================================
+const demMemoryCache = new Map();
+
+export function clearDemMemoryCache() {
+    demMemoryCache.clear();
+}
+
+export function getDemMemoryCacheSize() {
+    return demMemoryCache.size;
+}
+
+// Terrarium 瓦片解码结果缓存（瓦片可跨相邻选区复用，限制最大 160 片）
+const tileHeightCache = new Map();
+function getCachedTile(key) {
+    if (!tileHeightCache.has(key)) return undefined;
+    const v = tileHeightCache.get(key);
+    tileHeightCache.delete(key); tileHeightCache.set(key, v); // LRU 刷新
+    return v;
+}
+function setCachedTile(key, val) {
+    tileHeightCache.set(key, val);
+    if (tileHeightCache.size > 160) {
+        const oldestKey = tileHeightCache.keys().next().value;
+        tileHeightCache.delete(oldestKey);
+    }
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function loadTerrariumTileHeight(z, tx, ty, tries = 2) {
+    const key = `${z}_${tx}_${ty}`;
+    const cached = getCachedTile(key);
+    if (cached) return cached;
+
+    const url = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${tx}/${ty}.png`;
+    let lastErr = null;
+    for (let k = 0; k <= tries; k++) {
+        try {
+            const response = await fetch(url);
+            if (!response.ok) throw new Error(`Terrarium HTTP ${response.status}`);
+            const bmp = await createImageBitmap(await response.blob());
+            const canvas = document.createElement('canvas');
+            canvas.width = 256; canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(bmp, 0, 0);
+            bmp.close?.();
+            const d = ctx.getImageData(0, 0, 256, 256).data;
+            const heights = new Float32Array(256 * 256);
+            for (let p = 0, j = 0; p < d.length; p += 4, j++) {
+                heights[j] = decodeTerrariumRGB(d[p], d[p + 1], d[p + 2]);
+            }
+            setCachedTile(key, heights);
+            return heights;
+        } catch (err) {
+            lastErr = err;
+            if (k < tries) await sleep(1000);
+        }
+    }
+    throw lastErr || new Error('Terrarium 瓦片拉取失败');
 }
 
 /**
- * 回退方案：从 Open-Meteo 免费 API 获取高程
+ * 从 Terrarium 瓦片采样 n×n 真实高程网格（第 0 行 = 南侧 latMin）
  */
-async function fetchOpenMeteoFallback(centerLat, centerLon) {
-    const size = elevationGridSize;
+async function fetchTerrariumElevation(centerLat, centerLon, n) {
+    const range = computeTerrariumTileRange(centerLat, centerLon, currentMeshSize(), TERRARIUM_Z);
+    const tasks = [];
+    for (let ty = range.ty0; ty <= range.ty1; ty++) {
+        for (let tx = range.tx0; tx <= range.tx1; tx++) {
+            tasks.push(loadTerrariumTileHeight(range.z, tx, ty));
+        }
+    }
+    const heightsList = await Promise.all(tasks);
+    const tileHeights = new Map();
+    let idx = 0;
+    for (let ty = range.ty0; ty <= range.ty1; ty++) {
+        for (let tx = range.tx0; tx <= range.tx1; tx++) {
+            tileHeights.set(`${tx}_${ty}`, heightsList[idx++]);
+        }
+    }
+    const grid = sampleTerrariumGrid(tileHeights, range, n);
+    return { elevation: Array.from(grid), tileCount: tasks.length };
+}
+
+function currentMeshSize() {
+    return parseFloat(document.getElementById('meshSize').value);
+}
+
+async function fetchRealElevation(centerLat, centerLon) {
+    const meshPhysicalSize = currentMeshSize();
+    const resolution = elevationGridSize;
+    const cacheKey = `${centerLat.toFixed(4)},${centerLon.toFixed(4)},${meshPhysicalSize},${resolution}`;
+    const cachedEntry = demMemoryCache.get(cacheKey);
+    if (cachedEntry) {
+        window.lastDemFetchMeta = { ...cachedEntry.metaRef, cacheHit: true };
+        return cachedEntry.promise;
+    }
+
+    const t0 = performance.now();
+    const metaRef = { cacheHit: false, resolution, source: 'procedural' };
+    const p = (async () => {
+        // 1. 本地 GeoTIFF 后端（后端已含 gridResolution 采样与 LRU 缓存）
+        try {
+            const response = await fetch(
+                `/api/dem/elevation?lat=${centerLat}&lon=${centerLon}&size=${meshPhysicalSize}&resolution=${resolution}`
+            );
+            if (response.ok) {
+                const data = await response.json();
+                if (data.elevation && data.elevation.length > 0) {
+                    Object.assign(metaRef, { resolution, source: 'geotiff' });
+                    return data.elevation;
+                }
+            }
+        } catch (err) {
+            console.warn('本地 DEM 服务不可用:', err.message);
+        }
+
+        // 2. Terrarium 高程瓦片（真实 DEM，瓦片级拉取不受 Open-Meteo 坐标配额限流）
+        try {
+            const { elevation, tileCount } = await fetchTerrariumElevation(centerLat, centerLon, resolution);
+            Object.assign(metaRef, { resolution, source: 'terrarium', tileCount });
+            return elevation;
+        } catch (err) {
+            console.warn('Terrarium 高程瓦片不可用，回退 Open-Meteo:', err.message);
+        }
+
+        // 3. Open-Meteo 后备（受点数配额约束，网格封顶 20×20，分片并发 2 + 429 退避）
+        const omGrid = await fetchOpenMeteoFallback(centerLat, centerLon, Math.min(openMeteoGridSize, resolution));
+        if (omGrid) {
+            Object.assign(metaRef, { resolution: Math.min(openMeteoGridSize, resolution), source: 'open-meteo' });
+            return omGrid;
+        }
+
+        Object.assign(metaRef, { resolution, source: 'procedural' });
+        return null;
+    })();
+
+    const entry = { promise: p, metaRef };
+    demMemoryCache.set(cacheKey, entry);
+    const result = await p;
+    window.lastDemFetchMeta = { ...metaRef };
+    window.lastDemFetchElapsedMs = Math.round(performance.now() - t0);
+    if (!result) demMemoryCache.delete(cacheKey);
+    return result;
+}
+
+/**
+ * Open-Meteo 后备高程请求：分片（每片 ≤100 坐标）、并发数受限、429 自动退避重试。
+ */
+async function fetchOpenMeteoFallback(centerLat, centerLon, forcedSize) {
+    const size = forcedSize || Math.min(openMeteoGridSize, elevationGridSize);
     const lats = [];
     const lons = [];
-    const meshPhysicalSize = parseFloat(document.getElementById('meshSize').value);
-    const halfRange = (meshPhysicalSize / 2400) * 0.05;
+    const meshPhysicalSize = currentMeshSize();
+    const halfLatDeg = (meshPhysicalSize / 2400) * 0.05;
+    const halfLonDeg = halfLatDeg / Math.cos(centerLat * Math.PI / 180); // 地面正方形
 
     for (let i = 0; i < size; i++) {
-        const lat = (centerLat + halfRange) - (i / (size - 1)) * (halfRange * 2);
+        // 行约定：第 0 行 = 南侧 latMin（v=0, uv.y=0），与 demService / interpolateHeight 一致
+        const lat = (centerLat - halfLatDeg) + (i / (size - 1)) * (halfLatDeg * 2);
         for (let j = 0; j < size; j++) {
-            const lon = (centerLon - halfRange) + (j / (size - 1)) * (halfRange * 2);
+            const lon = (centerLon - halfLonDeg) + (j / (size - 1)) * (halfLonDeg * 2);
             lats.push(lat.toFixed(5));
             lons.push(lon.toFixed(5));
         }
     }
 
-    const url = `https://api.open-meteo.com/v1/elevation?latitude=${lats.join(',')}&longitude=${lons.join(',')}`;
+    const batches = [];
+    for (let s = 0; s < lats.length; s += OM_BATCH_SIZE) {
+        batches.push([lats.slice(s, s + OM_BATCH_SIZE).join(','), lons.slice(s, s + OM_BATCH_SIZE).join(',')]);
+    }
+
+    const fetchBatch = async (la, lo) => {
+        for (let k = 0; k < 3; k++) {
+            try {
+                const r = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${la}&longitude=${lo}`);
+                if (r.ok) {
+                    const d = await r.json();
+                    return d.elevation;
+                }
+                if (r.status === 429 && k < 2) {
+                    await sleep(4000 * (k + 1)); // 限流退避 4s / 8s
+                    continue;
+                }
+                throw new Error(`Open-Meteo HTTP ${r.status}`);
+            } catch (err) {
+                if (k === 2) throw err;
+                await sleep(2000);
+            }
+        }
+        throw new Error('Open-Meteo 请求失败');
+    };
+
     try {
-        const response = await fetch(url);
-        if (!response.ok) throw new Error('Open-Meteo 高程请求异常');
-        const data = await response.json();
-        return data.elevation || null;
+        const results = new Array(batches.length);
+        let next = 0;
+        const worker = async () => {
+            while (next < batches.length) {
+                const idx = next++;
+                results[idx] = await fetchBatch(batches[idx][0], batches[idx][1]);
+            }
+        };
+        await Promise.all(Array.from({ length: Math.min(OM_CONCURRENCY, batches.length) }, worker));
+        const merged = results.flat();
+        return merged.length === size * size ? merged : null;
     } catch (err) {
-        console.warn('Open-Meteo 也失败了，回退程序化噪波:', err.message);
+        console.warn('Open-Meteo 高程后备请求失败:', err.message);
         return null;
     }
 }
 
-function interpolateHeight(u, v, grid) {
-    const size = elevationGridSize;
-    if (!grid || grid.length !== size * size) return 0;
-
-    const rowVal = v * (size - 1);
-    const colVal = u * (size - 1);
-
-    const r0 = Math.floor(rowVal);
-    const c0 = Math.floor(colVal);
-    const r1 = Math.min(size - 1, r0 + 1);
-    const c1 = Math.min(size - 1, c0 + 1);
-
-    const fr = rowVal - r0;
-    const fc = colVal - c0;
-
-    const h00 = grid[r0 * size + c0];
-    const h01 = grid[r0 * size + c1];
-    const h10 = grid[r1 * size + c0];
-    const h11 = grid[r1 * size + c1];
-
-    if (h00 === undefined || h01 === undefined || h10 === undefined || h11 === undefined) return 0;
-
-    const hTop = h00 * (1.0 - fc) + h01 * fc;
-    const hBottom = h10 * (1.0 - fc) + h11 * fc;
-    return hTop * (1.0 - fr) + hBottom * fr;
-}
-
-function hash(x, y) {
-    let h = Math.sin(x * 12.1 + y * 37.7) * 437.54;
-    return h - Math.floor(h);
-}
-
-function noise(x, y) {
-    let ix = Math.floor(x), iy = Math.floor(y);
-    let fx = x - ix, fy = y - iy;
-    let ux = fx * fx * (3.0 - 2.0 * fx), uy = fy * fy * (3.0 - 2.0 * fy);
-    let a = hash(ix, iy), b = hash(ix + 1, iy), c = hash(ix, iy + 1), d = hash(ix + 1, iy + 1);
-    return a * (1.0 - ux) * (1.0 - uy) + b * ux * (1.0 - uy) + c * (1.0 - ux) * uy + d * ux * uy;
-}
-
-function fbm(x, y) {
-    let value = 0.0, amplitude = 0.5, frequency = 1.0;
-    for (let i = 0; i < 4; i++) {
-        value += amplitude * noise(x * frequency, y * frequency);
-        frequency *= 2.0; amplitude *= 0.5;
-    }
-    return value;
-}
-
-// ESM 导出 — 供 main.js 的 generate3DTerrain 调用
-window.fetchRealElevation = fetchRealElevation;
-window.fetchOpenMeteoFallback = fetchOpenMeteoFallback;
-window.interpolateHeight = interpolateHeight;
-window.fbm = fbm;
-window.noise = noise;
-window.hash = hash;
-
 // ==========================================
-// WebWorker 地形几何体生成（带主线程回退）
+// WebWorker 地形几何体生成（带主线程同步回退，共用 buildGeometryData）
 // ==========================================
 let terrainWorkerInstance = null;
+let workerRequestSeq = 0;
 function getTerrainWorker() {
     if (!terrainWorkerInstance) {
         terrainWorkerInstance = new Worker(new URL('./terrainWorker.js', import.meta.url), { type: 'module' });
@@ -124,94 +253,84 @@ function getTerrainWorker() {
     return terrainWorkerInstance;
 }
 
-/**
- * 异步构建地形几何体数据（Worker 线程）。
- * 失败时回退到主线程同步生成（保证功能不退化）。
- * @returns {Promise<{positions: Float32Array, normals: Float32Array, uvs: Float32Array, indices: Uint16Array, minHeight: number, maxHeight: number}>}
- */
-function buildTerrainGeometryAsync(elevationGrid, gridSize, size, exaggeration, activeLat, activeLon) {
+function browserSupportsUint32Index() {
+    const r = window.renderer3d;
+    if (!r || !r.capabilities) return true; // Node 测试或未初始化环境默认按 WebGL2 支持处理
+    return !!(r.capabilities.isWebGL2 || r.extensions.has('OES_element_index_uint'));
+}
+
+function buildTerrainGeometryAsync(elevationGrid, gridSize, size, exaggeration, activeLat, activeLon, sideMetersX, sideMetersZ, allowUint32) {
+    const supportsUint32 = allowUint32 !== undefined ? allowUint32 : browserSupportsUint32Index();
     return new Promise((resolve) => {
         let settled = false;
         const worker = getTerrainWorker();
+        const reqId = ++workerRequestSeq;
 
-        const onMessage = (e) => {
+        const finish = (data) => {
             if (settled) return;
             settled = true;
             worker.removeEventListener('message', onMessage);
             worker.removeEventListener('error', onError);
-            if (e.data && e.data.error) {
-                console.warn('Worker 几何体生成失败，回退主线程:', e.data.error);
-                resolve(buildTerrainGeometrySync(elevationGrid, gridSize, size, exaggeration, activeLat, activeLon));
+            if (data && !data.error) {
+                resolve(data);
             } else {
-                resolve(e.data);
+                if (data && data.error) console.warn('Worker 几何体生成失败，回退主线程:', data.error);
+                resolve(buildTerrainGeometrySync(elevationGrid, gridSize, size, exaggeration, activeLat, activeLon, sideMetersX, sideMetersZ, supportsUint32));
             }
         };
+        const onMessage = (e) => {
+            // 通过 reqId 配对请求与响应，防止多个并发 build 互相抢错第一个返回的结果
+            if (!e.data || e.data.reqId !== reqId) return;
+            finish(e.data);
+        };
         const onError = (err) => {
-            if (settled) return;
-            settled = true;
-            worker.removeEventListener('message', onMessage);
-            worker.removeEventListener('error', onError);
             console.warn('Worker 异常，回退主线程:', err.message || err);
-            resolve(buildTerrainGeometrySync(elevationGrid, gridSize, size, exaggeration, activeLat, activeLon));
+            finish({ error: err.message || String(err) });
         };
 
         worker.addEventListener('message', onMessage);
         worker.addEventListener('error', onError);
         worker.postMessage({
             type: 'build',
+            reqId,
             elevation: elevationGrid,
             gridSize,
             size,
             exaggeration,
             activeLat,
-            activeLon
-        }, []);  // 输入不转移（主线程仍需保留 elevationGrid）
+            activeLon,
+            sideMetersX,
+            sideMetersZ,
+            allowUint32: supportsUint32
+        }, []);
     });
 }
 
 /**
- * 主线程同步回退实现（与 terrainWorker.js buildGeometry 算法一致）。
- * 用 THREE.PlaneGeometry + 修改 positions + computeVertexNormals，保持原行为。
+ * 主线程同步回退实现：与 terrainWorker.js 共用 buildGeometryData，算法与索引类型完全一致。
  */
-function buildTerrainGeometrySync(elevationGrid, gridSize, size, exaggeration, activeLat, activeLon) {
-    const geometry = new THREE.PlaneGeometry(size, size, gridSize, gridSize);
-    geometry.rotateX(-Math.PI / 2);
-    const positions = geometry.attributes.position.array;
-    const count = positions.length / 3;
-    let minHeight = Infinity;
-    let maxHeight = -Infinity;
-
-    for (let i = 0; i < count; i++) {
-        const xCoord = positions[i * 3];
-        const zCoord = positions[i * 3 + 2];
-        const u = (xCoord + size / 2) / size;
-        const v = (zCoord + size / 2) / size;
-        let height = 0.0;
-        if (elevationGrid) {
-            height = interpolateHeight(u, v, elevationGrid);
-            const detailIntensity = Math.min(1.0, height / 1000.0);
-            height += fbm(u * 15.0 + activeLon, v * 15.0 + activeLat) * 35.0 * detailIntensity;
-        } else {
-            const macroBase = fbm(u * 3.0 + activeLon * 2.3, v * 3.0 + activeLat * 1.7) * 600.0;
-            const microDetail = fbm(u * 12.0 - activeLon, v * 12.0 - activeLat) * 45.0;
-            height = Math.max(5.0, macroBase + microDetail);
-        }
-        positions[i * 3 + 1] = height * exaggeration;
-        if (height < minHeight) minHeight = height;
-        if (height > maxHeight) maxHeight = height;
-    }
-    geometry.computeVertexNormals();
-    const normals = geometry.attributes.normal.array;
-    const uvs = geometry.attributes.uv.array;
-    const indices = geometry.index ? geometry.index.array : new Uint16Array(0);
-    return {
-        positions: new Float32Array(positions),
-        normals: new Float32Array(normals),
-        uvs: new Float32Array(uvs),
-        indices: indices instanceof Uint16Array ? indices : new Uint16Array(indices),
-        minHeight,
-        maxHeight
-    };
+function buildTerrainGeometrySync(elevationGrid, gridSize, size, exaggeration, activeLat, activeLon, sideMetersX, sideMetersZ, allowUint32) {
+    return buildGeometryData({
+        elevationGrid,
+        gridSize,
+        size,
+        exaggeration,
+        activeLat,
+        activeLon,
+        sideMetersX,
+        sideMetersZ,
+        allowUint32: allowUint32 !== undefined ? allowUint32 : browserSupportsUint32Index()
+    });
 }
 
+// 暴露给 main.js / 测试
+window.fetchRealElevation = fetchRealElevation;
+window.fetchOpenMeteoFallback = fetchOpenMeteoFallback;
+window.interpolateHeight = (u, v, grid) => interpolateHeightBicubic(u, v, grid);
+window.setElevationGridSize = setElevationGridSize;
+window.getElevationGridSize = getElevationGridSize;
+window.clearDemMemoryCache = clearDemMemoryCache;
 window.buildTerrainGeometryAsync = buildTerrainGeometryAsync;
+window.buildTerrainGeometrySync = buildTerrainGeometrySync;
+
+export { fetchRealElevation, buildTerrainGeometryAsync, buildTerrainGeometrySync, slopeDegAt };

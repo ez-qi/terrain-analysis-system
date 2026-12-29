@@ -1,0 +1,418 @@
+{
+  "fixedSize": {
+    "initial": {
+      "distance": 7156.67,
+      "minDistance": 250,
+      "maxDistance": 16000,
+      "near": 5,
+      "far": 20863,
+      "bounds": {
+        "minDistance": 250,
+        "maxDistance": 16000,
+        "near": 5,
+        "far": 20863.015289757124,
+        "boundingRadius": 3793.9263389192392,
+        "defaultDistance": 7794.228634059948,
+        "terrainFractionAtMaxDistance": 0.3772208691207961,
+        "panLimitXZ": 2500,
+        "panMinY": -150,
+        "panMaxY": 2268.46549134383
+      },
+      "target": {
+        "x": 0,
+        "y": 1226.2,
+        "z": 0
+      },
+      "ndc": {
+        "minX": -0.924,
+        "maxX": 0.924,
+        "minY": -1.478,
+        "maxY": 0.625,
+        "minZ": 0.9977,
+        "maxZ": 0.9996
+      },
+      "allInsideFrustum": false,
+      "screenHeightFrac": 1.051,
+      "screenWidthFrac": 0.924,
+      "hasTerrain": true,
+      "perf": {
+        "totalMs": 117,
+        "demMs": 1,
+        "satMs": 91,
+        "geomMs": 95,
+        "workerBuildMs": 84.5,
+        "cacheHit": true,
+        "demSource": "terrarium",
+        "demResolution": 48,
+        "gridSize": 128,
+        "indexType": "Uint16Array",
+        "minHeight": 122.59908716560382,
+        "maxHeight": 1512.310327562553
+      }
+    },
+    "after60WheelOut": {
+      "distance": 16000,
+      "minDistance": 250,
+      "maxDistance": 16000,
+      "near": 5,
+      "far": 20863,
+      "bounds": {
+        "minDistance": 250,
+        "maxDistance": 16000,
+        "near": 5,
+        "far": 20863.015289757124,
+        "boundingRadius": 3793.9263389192392,
+        "defaultDistance": 7794.228634059948,
+        "terrainFractionAtMaxDistance": 0.3772208691207961,
+        "panLimitXZ": 2500,
+        "panMinY": -150,
+        "panMaxY": 2268.46549134383
+      },
+      "target": {
+        "x": 0,
+        "y": 1226.2,
+        "z": 0
+      },
+      "ndc": {
+        "minX": -0.397,
+        "maxX": 0.397,
+        "minY": -0.509,
+        "maxY": 0.329,
+        "minZ": 0.9997,
+        "maxZ": 1
+      },
+      "allInsideFrustum": true,
+      "screenHeightFrac": 0.419,
+      "screenWidthFrac": 0.397,
+      "hasTerrain": true,
+      "perf": {
+        "totalMs": 117,
+        "demMs": 1,
+        "satMs": 91,
+        "geomMs": 95,
+        "workerBuildMs": 84.5,
+        "cacheHit": true,
+        "demSource": "terrarium",
+        "demResolution": 48,
+        "gridSize": 128,
+        "indexType": "Uint16Array",
+        "minHeight": 122.59908716560382,
+        "maxHeight": 1512.310327562553
+      }
+    },
+    "after120WheelOut": {
+      "distance": 16000,
+      "minDistance": 250,
+      "maxDistance": 16000,
+      "near": 5,
+      "far": 20863,
+      "bounds": {
+        "minDistance": 250,
+        "maxDistance": 16000,
+        "near": 5,
+        "far": 20863.015289757124,
+        "boundingRadius": 3793.9263389192392,
+        "defaultDistance": 7794.228634059948,
+        "terrainFractionAtMaxDistance": 0.3772208691207961,
+        "panLimitXZ": 2500,
+        "panMinY": -150,
+        "panMaxY": 2268.46549134383
+      },
+      "target": {
+        "x": 0,
+        "y": 1226.2,
+        "z": 0
+      },
+      "ndc": {
+        "minX": -0.397,
+        "maxX": 0.397,
+        "minY": -0.509,
+        "maxY": 0.329,
+        "minZ": 0.9997,
+        "maxZ": 1
+      },
+      "allInsideFrustum": true,
+      "screenHeightFrac": 0.419,
+      "screenWidthFrac": 0.397,
+      "hasTerrain": true,
+      "perf": {
+        "totalMs": 117,
+        "demMs": 1,
+        "satMs": 91,
+        "geomMs": 95,
+        "workerBuildMs": 84.5,
+        "cacheHit": true,
+        "demSource": "terrarium",
+        "demResolution": 48,
+        "gridSize": 128,
+        "indexType": "Uint16Array",
+        "minHeight": 122.59908716560382,
+        "maxHeight": 1512.310327562553
+      }
+    },
+    "after120WheelIn": {
+      "distance": 250,
+      "minDistance": 250,
+      "maxDistance": 16000,
+      "near": 5,
+      "far": 20863,
+      "bounds": {
+        "minDistance": 250,
+        "maxDistance": 16000,
+        "near": 5,
+        "far": 20863.015289757124,
+        "boundingRadius": 3793.9263389192392,
+        "defaultDistance": 7794.228634059948,
+        "terrainFractionAtMaxDistance": 0.3772208691207961,
+        "panLimitXZ": 2500,
+        "panMinY": -150,
+        "panMaxY": 2268.46549134383
+      },
+      "target": {
+        "x": 0,
+        "y": 1226.2,
+        "z": 0
+      },
+      "ndc": {
+        "minX": -27.206,
+        "maxX": 27.206,
+        "minY": -9.866,
+        "maxY": 3.029,
+        "minZ": 0.9867,
+        "maxZ": 1.0446
+      },
+      "allInsideFrustum": false,
+      "screenHeightFrac": 6.448,
+      "screenWidthFrac": 27.206,
+      "hasTerrain": true,
+      "perf": {
+        "totalMs": 117,
+        "demMs": 1,
+        "satMs": 91,
+        "geomMs": 95,
+        "workerBuildMs": 84.5,
+        "cacheHit": true,
+        "demSource": "terrarium",
+        "demResolution": 48,
+        "gridSize": 128,
+        "indexType": "Uint16Array",
+        "minHeight": 122.59908716560382,
+        "maxHeight": 1512.310327562553
+      }
+    }
+  },
+  "oldBehavior": {
+    "initial": {
+      "distance": 7156.67,
+      "minDistance": 0,
+      "maxDistance": null,
+      "near": 0.1,
+      "far": 10000,
+      "bounds": {
+        "minDistance": 250,
+        "maxDistance": 16000,
+        "near": 5,
+        "far": 20863.015289757124,
+        "boundingRadius": 3793.9263389192392,
+        "defaultDistance": 7794.228634059948,
+        "terrainFractionAtMaxDistance": 0.3772208691207961,
+        "panLimitXZ": 2500,
+        "panMinY": -150,
+        "panMaxY": 2268.46549134383
+      },
+      "target": {
+        "x": 0,
+        "y": 1226.2,
+        "z": 0
+      },
+      "ndc": {
+        "minX": -0.924,
+        "maxX": 0.924,
+        "minY": -1.478,
+        "maxY": 0.625,
+        "minZ": 1,
+        "maxZ": 1
+      },
+      "allInsideFrustum": false,
+      "screenHeightFrac": 1.051,
+      "screenWidthFrac": 0.924,
+      "hasTerrain": true,
+      "perf": {
+        "totalMs": 3737,
+        "demMs": 3535,
+        "satMs": 3307,
+        "geomMs": 176,
+        "workerBuildMs": 141.1,
+        "cacheHit": false,
+        "demSource": "terrarium",
+        "demResolution": 48,
+        "gridSize": 128,
+        "indexType": "Uint16Array",
+        "minHeight": 122.59908716560382,
+        "maxHeight": 1512.310327562553
+      }
+    },
+    "after60WheelOut": {
+      "distance": 155344.01,
+      "minDistance": 0,
+      "maxDistance": null,
+      "near": 0.1,
+      "far": 10000,
+      "bounds": {
+        "minDistance": 250,
+        "maxDistance": 16000,
+        "near": 5,
+        "far": 20863.015289757124,
+        "boundingRadius": 3793.9263389192392,
+        "defaultDistance": 7794.228634059948,
+        "terrainFractionAtMaxDistance": 0.3772208691207961,
+        "panLimitXZ": 2500,
+        "panMinY": -150,
+        "panMaxY": 2268.46549134383
+      },
+      "target": {
+        "x": 0,
+        "y": 1226.2,
+        "z": 0
+      },
+      "ndc": {
+        "minX": -0.04,
+        "maxX": 0.04,
+        "minY": -0.045,
+        "maxY": 0.039,
+        "minZ": 1,
+        "maxZ": 1
+      },
+      "allInsideFrustum": false,
+      "screenHeightFrac": 0.042,
+      "screenWidthFrac": 0.04,
+      "hasTerrain": true,
+      "perf": {
+        "totalMs": 3737,
+        "demMs": 3535,
+        "satMs": 3307,
+        "geomMs": 176,
+        "workerBuildMs": 141.1,
+        "cacheHit": false,
+        "demSource": "terrarium",
+        "demResolution": 48,
+        "gridSize": 128,
+        "indexType": "Uint16Array",
+        "minHeight": 122.59908716560382,
+        "maxHeight": 1512.310327562553
+      }
+    }
+  },
+  "panClamp": {
+    "target": {
+      "x": 2500,
+      "y": -150,
+      "z": 2500
+    },
+    "panLimitXZ": 2500,
+    "panMinY": -150,
+    "panMaxY": 2268.46549134383,
+    "distance": 15999.999999999976
+  },
+  "size1000": {
+    "distance": 1408.89,
+    "minDistance": 50,
+    "maxDistance": 3200,
+    "near": 1,
+    "far": 5368.8,
+    "bounds": {
+      "minDistance": 50,
+      "maxDistance": 3200,
+      "near": 1,
+      "far": 5368.7654440590295,
+      "boundingRadius": 1798.9264730948084,
+      "defaultDistance": 1558.8457268119896,
+      "terrainFractionAtMaxDistance": 0.3772208691207961,
+      "panLimitXZ": 500,
+      "panMinY": -150,
+      "panMaxY": 2283.5387380279926
+    },
+    "target": {
+      "x": 0,
+      "y": 1504.1,
+      "z": 0
+    },
+    "ndc": {
+      "minX": -1.764,
+      "maxX": 1.764,
+      "minY": -47.294,
+      "maxY": 2.202,
+      "minZ": 0.9675,
+      "maxZ": 0.9995
+    },
+    "allInsideFrustum": false,
+    "screenHeightFrac": 24.748,
+    "screenWidthFrac": 1.764,
+    "hasTerrain": true,
+    "perf": {
+      "totalMs": 2459,
+      "demMs": 14,
+      "satMs": 2452,
+      "geomMs": 54,
+      "workerBuildMs": 53.4,
+      "cacheHit": false,
+      "demSource": "terrarium",
+      "demResolution": 48,
+      "gridSize": 128,
+      "indexType": "Uint16Array",
+      "minHeight": 483.14363835114153,
+      "maxHeight": 1522.3591586853283
+    }
+  },
+  "restored5000": {
+    "distance": 7156.67,
+    "minDistance": 250,
+    "maxDistance": 16000,
+    "near": 5,
+    "far": 20863,
+    "bounds": {
+      "minDistance": 250,
+      "maxDistance": 16000,
+      "near": 5,
+      "far": 20863.015289757124,
+      "boundingRadius": 3793.9263389192392,
+      "defaultDistance": 7794.228634059948,
+      "terrainFractionAtMaxDistance": 0.3772208691207961,
+      "panLimitXZ": 2500,
+      "panMinY": -150,
+      "panMaxY": 2268.46549134383
+    },
+    "target": {
+      "x": 0,
+      "y": 1226.2,
+      "z": 0
+    },
+    "ndc": {
+      "minX": -0.924,
+      "maxX": 0.924,
+      "minY": -1.478,
+      "maxY": 0.625,
+      "minZ": 0.9977,
+      "maxZ": 0.9996
+    },
+    "allInsideFrustum": false,
+    "screenHeightFrac": 1.051,
+    "screenWidthFrac": 0.924,
+    "hasTerrain": true,
+    "perf": {
+      "totalMs": 128,
+      "demMs": 0,
+      "satMs": 56,
+      "geomMs": 123,
+      "workerBuildMs": 122,
+      "cacheHit": true,
+      "demSource": "terrarium",
+      "demResolution": 48,
+      "gridSize": 128,
+      "indexType": "Uint16Array",
+      "minHeight": 122.59908716560382,
+      "maxHeight": 1512.310327562553
+    }
+  },
+  "exceptions": []
+}

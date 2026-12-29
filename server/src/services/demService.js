@@ -11,7 +11,8 @@ const cacheStats = { hits: 0, misses: 0 };
  * 量化坐标到 4 位小数，构造缓存 key
  */
 function buildCacheKey(centerLat, centerLon, sizeMeters, gridResolution) {
-  return `${centerLat.toFixed(4)},${centerLon.toFixed(4)},${sizeMeters},${gridResolution}`;
+  // v2：选区改为地面正方形（halfLon = halfLat/cos(lat)），加版本号避免旧矩形缓存串扰
+  return `v2-square:${centerLat.toFixed(4)},${centerLon.toFixed(4)},${sizeMeters},${gridResolution}`;
 }
 
 // 延迟加载 geotiff.js（ESM 兼容）
@@ -113,11 +114,12 @@ export async function getElevationGrid(centerLat, centerLon, sizeMeters, gridRes
   }
 
   const { data, width, height, bbox } = demFile;
-  const halfDeg = (sizeMeters / 2400) * 0.05;
-  const latMin = centerLat - halfDeg;
-  const latMax = centerLat + halfDeg;
-  const lonMin = centerLon - halfDeg;
-  const lonMax = centerLon + halfDeg;
+  const halfLatDeg = (sizeMeters / 2400) * 0.05;
+  const halfLonDeg = halfLatDeg / Math.cos(centerLat * Math.PI / 180); // 地面正方形
+  const latMin = centerLat - halfLatDeg;
+  const latMax = centerLat + halfLatDeg;
+  const lonMin = centerLon - halfLonDeg;
+  const lonMax = centerLon + halfLonDeg;
 
   const elevation = new Float32Array(gridResolution * gridResolution);
   let min = Infinity;

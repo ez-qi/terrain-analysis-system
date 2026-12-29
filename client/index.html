@@ -45,8 +45,8 @@
 
             <div class="border-t border-slate-800 pt-2 flex flex-col gap-2">
                 <div class="slider-container">
-                    <label><span>选区平面范围</span> <span id="meshSizeVal" class="text-emerald-400 font-bold">2400 米</span></label>
-                    <input type="range" id="meshSize" min="1000" max="5000" step="200" value="2400">
+                    <label><span>选区平面范围</span> <span id="meshSizeVal" class="text-emerald-400 font-bold">5000 米</span></label>
+                    <input type="range" id="meshSize" min="1000" max="5000" step="200" value="5000">
                 </div>
                 <div class="slider-container">
                     <label><span>垂直起伏缩放</span> <span id="exaggerationVal" class="text-blue-400 font-bold">1.5</span></label>
@@ -108,13 +108,13 @@
                         <label class="flex items-center justify-between text-xs text-slate-300">
                             <span>地形贴图 / 风险显示方式</span>
                             <select id="textureMode" class="bg-slate-800 text-white rounded p-1.5 outline-none text-xs border border-slate-700">
-                                <option value="riskMap" selected>🏔️ 安全系数 FS 风险图</option>
-                                <option value="satelliteFs">🛰️ 卫星影像 + FS 叠加</option>
+                                <option value="riskMap">🏔️ 安全系数 FS 风险图</option>
+                                <option value="satelliteFs" selected>🛰️ 卫星影像 + FS 叠加</option>
                                 <option value="satellite">🛰️ 纯卫星遥感影像</option>
                                 <option value="procedural">🎨 高程分层设色</option>
                             </select>
                         </label>
-                        <div class="slider-container hidden" id="demoOverlayGroup">
+                        <div class="slider-container" id="demoOverlayGroup">
                             <label><span>风险色叠加浓度</span> <span><span id="demoOverlayVal">100</span>%</span></label>
                             <input type="range" id="demoOverlay" min="0" max="100" step="5" value="100">
                         </div>

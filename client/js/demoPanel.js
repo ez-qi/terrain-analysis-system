@@ -174,8 +174,8 @@ window.initDemoPanel = function () {
             window.rainSystemInstance.setOpacity(playing && tNow < S.dur ? 1.0 : 0.0);
         }
     };
-    // 默认进入演示视角：FS 风险图
-    const tm = $('textureMode'); if (tm) tm.value = 'riskMap';
+    // 默认进入演示视角：卫星影像 + FS 叠加
+    const tm = $('textureMode'); if (tm) tm.value = 'satelliteFs';
     syncInputs(); update();
     function loop(ts) {
         if (playing) {
