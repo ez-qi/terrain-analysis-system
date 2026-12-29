@@ -314,8 +314,8 @@ function toggleAutoSpacing() {
     const manualGroup = document.getElementById('manualContourGroup');
     const contourInput = document.getElementById('contourSpacing');
 
-    // 当自动模式开启时，保留滑块可见但禁用输入，视觉降低不透明度
-    if (manualGroup) manualGroup.style.opacity = enabled ? '0.5' : '1.0';
+    // 自动模式开启时隐藏手动间隔滑块，减少无效占位
+    if (manualGroup) manualGroup.classList.toggle('hidden', enabled);
     if (contourInput) contourInput.disabled = enabled;
 
     // 同步滑块显示与文字（滑块显示未缩放米数）
@@ -337,6 +337,9 @@ function toggleAutoSpacing() {
 }
 
 function toggleLabels() {
+    const show = document.getElementById('showLabels').checked;
+    const offsetGroup = document.getElementById('labelOffsetGroup');
+    if (offsetGroup) offsetGroup.classList.toggle('hidden', !show);
     if (window.terrainMesh) {
         const spacing = computeContourSpacing(parseFloat(document.getElementById('meshSize').value), parseFloat(document.getElementById('exaggeration').value));
         renderContourLabels(window.lastMinHeight, window.lastMaxHeight, spacing, parseFloat(document.getElementById('exaggeration').value));

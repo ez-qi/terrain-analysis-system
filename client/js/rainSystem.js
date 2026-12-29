@@ -255,7 +255,8 @@
 
      // 无默认预设时使用 0 粒子数；用户点击预设后才设置强度
      const preset = currentRainPreset ? RAIN_PRESETS[currentRainPreset] : null;
-     const precipVal = parseFloat(document.getElementById('precipitation').value) || 0;
+     // 独立降雨菜单已移除，雨强改由演示面板 demoRainRate 提供
+     const precipVal = parseFloat(document.getElementById('demoRainRate')?.value || 0);
      const intensity = Math.min(1, precipVal / 200);
      window.rainSystemInstance.setIntensity(intensity, preset ? preset.particles : 0);
      window.rainSystemInstance.setOpacity(window.rainPlaying ? 1.0 : 0.0);
@@ -284,7 +285,7 @@
              const reachedCap = rainElapsedHours >= MAX_SIM_HOURS;
              const effectiveStep = reachedCap ? 0 : (rainElapsedHours - prevHours);
 
-             const precipSlider = document.getElementById('precipitation');
+             const precipSlider = document.getElementById('precipitation') || document.getElementById('demoRainRate');
              const rainRate = parseFloat(precipSlider?.value || 0);
              const stepRain = rainRate * effectiveStep;
              rainAccumulation += stepRain;
@@ -371,7 +372,7 @@
  
      currentRainPreset = presetKey;
  
-     const precipSlider = document.getElementById('precipitation');
+     const precipSlider = document.getElementById('precipitation') || document.getElementById('demoRainRate');
      if (precipSlider) {
          precipSlider.value = preset.rate;
          document.getElementById('precipVal').innerText = preset.rate + ' mm';
@@ -460,7 +461,7 @@
          accumEl.innerText = rainAccumulation.toFixed(1);
      }
      if (rateEl) {
-         const precipSlider = document.getElementById('precipitation');
+         const precipSlider = document.getElementById('precipitation') || document.getElementById('demoRainRate');
          rateEl.innerText = parseFloat(precipSlider?.value || 0).toFixed(0);
      }
  
@@ -478,7 +479,7 @@
      rainElapsedHours = Math.min(MAX_SIM_HOURS, Math.max(0, h));
  
      if (!window.rainPlaying) {
-         const precipSlider = document.getElementById('precipitation');
+         const precipSlider = document.getElementById('precipitation') || document.getElementById('demoRainRate');
          const rainRate = parseFloat(precipSlider?.value || 0);
 
          // 预测值：当前雨强持续到该时刻的累计降雨和淹没高度

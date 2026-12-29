@@ -18,10 +18,17 @@ window.marker2d = undefined;
 window.selectionRect = undefined;
 window.raycaster = undefined;
 window.mouse = undefined;
+// 叠加浓度滑块只在“卫星影像 + FS 叠加”模式下显示
+window.syncOverlayVisibility = function () {
+    const tm = document.getElementById('textureMode');
+    const group = document.getElementById('demoOverlayGroup');
+    if (tm && group) group.classList.toggle('hidden', tm.value !== 'satelliteFs');
+};
+
 // 共享原始类型直接挂在 window 上（其他模块通过 window.* 读取）
 window.activeLat = 36.2500;
 window.activeLon = 117.1000;
-window.activeName = '泰北';
+window.activeName = '泰山';
 window.fetchedElevationGrid = null;
 
 function selectPreset(lon, lat, name) {
@@ -129,6 +136,7 @@ function loadSatelliteTexture(material) {
                     tmEl.value = 'procedural';
                     material.uniforms.uTextureMode.value = 0.0;
                 }
+                window.syncOverlayVisibility?.();
                 resolve(false);
             }
         );
@@ -230,7 +238,7 @@ async function generate3DTerrain() {
             uSatelliteTex: { value: new THREE.Texture() },
             uSunDirection: { value: sunVector },
             uWaterHeight: { value: initialWaterHeight },
-            uPrecipitation: { value: parseFloat(document.getElementById('precipitation')?.value || 0) },
+            uPrecipitation: { value: 0 },
             uBaseVeg: { value: 0.7 },
             uSaturation: { value: 0.15 },
             uSoilC: { value: 13.6 },
@@ -305,25 +313,32 @@ window.onload = async () => {
 
     document.getElementById('generateBtn').addEventListener('click', generate3DTerrain);
 
-    document.getElementById('aiGenerateBtn').addEventListener('click', () => {
-        const prompt = document.getElementById('aiPrompt').value;
-        if (prompt.trim() === '') { alert("请输入地名！"); return; }
+    const doAiLocate = () => {
+        const prompt = document.getElementById('aiPrompt').value.trim();
+        if (!prompt) { window.showBanner("请输入地名后再点击定位", true); return; }
         window.callLLMToAnalyzeRegion(prompt);
+    };
+    document.getElementById('aiGenerateBtn').addEventListener('click', doAiLocate);
+    document.getElementById('aiPrompt').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') doAiLocate();
     });
 
-    // 降雨预设按钮事件 (通过 onclick 已处理，但需要确保播放时预设更新也对水位产生影响)
+    // 几何参数：拖动时只更新文字，松手（change）自动重建地形，不必再去找底部按钮
     document.getElementById('exaggeration').addEventListener('input', (e) => {
         document.getElementById('exaggerationVal').innerText = e.target.value;
     });
+    document.getElementById('exaggeration').addEventListener('change', generate3DTerrain);
 
     document.getElementById('gridSize').addEventListener('input', (e) => {
         document.getElementById('gridSizeVal').innerText = e.target.value;
     });
+    document.getElementById('gridSize').addEventListener('change', generate3DTerrain);
 
     document.getElementById('meshSize').addEventListener('input', (e) => {
         document.getElementById('meshSizeVal').innerText = e.target.value + " 米";
         window.drawSelectionBox(window.activeLat, window.activeLon);
     });
+    document.getElementById('meshSize').addEventListener('change', generate3DTerrain);
 
     document.getElementById('contourSpacing').addEventListener('input', (e) => {
         document.getElementById('contourSpacingVal').innerText = e.target.value + " 米";
@@ -340,52 +355,10 @@ window.onload = async () => {
     });
 
     document.getElementById('textureMode').addEventListener('change', () => {
+        window.syncOverlayVisibility();
         generate3DTerrain();
     });
-
-    const precipitationSlider = document.getElementById('precipitation');
-    if (precipitationSlider) {
-        precipitationSlider.addEventListener('input', (e) => {
-            const val = e.target.value;
-            const precipValEl = document.getElementById('precipVal');
-            if (precipValEl) precipValEl.innerText = val + " mm";
-            if (window.terrainMesh && window.terrainMesh.material.uniforms && window.terrainMesh.material.uniforms.uPrecipitation) {
-                window.terrainMesh.material.uniforms.uPrecipitation.value = parseFloat(val);
-            }
-        });
-    }
-
-    const aiEcoBtn = document.getElementById('aiEcoBtn');
-    if (aiEcoBtn) {
-        aiEcoBtn.addEventListener('click', async () => {
-            try {
-                aiEcoBtn.innerText = "AI地形深度分析中...";
-                const ecoData = await window.fetchEcoDisasterAnalysis(window.activeName);
-
-                const ecoClimateEl = document.getElementById('ecoClimate');
-                const ecoSoilEl = document.getElementById('ecoSoil');
-                const ecoVegBaseEl = document.getElementById('ecoVegBase');
-                const ecoResultPanel = document.getElementById('ecoResultPanel');
-
-                if (ecoClimateEl) ecoClimateEl.innerText = ecoData.climate || "N/A";
-                if (ecoSoilEl) ecoSoilEl.innerText = ecoData.soil || "N/A";
-                if (ecoVegBaseEl) ecoVegBaseEl.innerText = ecoData.baseVegCoverage != null ? ecoData.baseVegCoverage : "N/A";
-                if (ecoResultPanel) ecoResultPanel.classList.remove('hidden');
-
-                if (window.terrainMesh && window.terrainMesh.material.uniforms && window.terrainMesh.material.uBaseVeg) {
-                    window.terrainMesh.material.uniforms.uBaseVeg.value = parseFloat(ecoData.baseVegCoverage) || 0.7;
-                }
-
-                document.getElementById('textureMode').value = 'riskMap';
-                generate3DTerrain();
-            } catch (e) {
-                console.error(e);
-                alert("AI推演失败，请重试");
-            } finally {
-                aiEcoBtn.innerText = "一键AI生态要素提取与灾害推演";
-            }
-        });
-    }
+    window.syncOverlayVisibility();
 
     // === 可拖拽分隔条：调整侧栏宽度 ===
     const resizer = document.getElementById('sidebarResizer');
@@ -423,7 +396,7 @@ window.onload = async () => {
 
     // 双击恢复默认宽度
     resizer.addEventListener('dblclick', () => {
-        sidebar.style.width = '420px';
+        sidebar.style.width = '380px';
     });
 
     generate3DTerrain();

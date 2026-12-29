@@ -132,12 +132,7 @@ function render() {
         b.classList.toggle('bg-blue-600', on); b.classList.toggle('text-white', on);
         b.classList.toggle('bg-slate-700', !on); b.classList.toggle('text-slate-300', !on);
     });
-    // 同步现有降雨面板的读数（演示为时间主控）
-    const timeSlider = $('rainTimeSlider'); if (timeSlider) timeSlider.value = tNow;
-    const timeDisp = $('rainTimeDisplay');
-    if (timeDisp) timeDisp.innerText = String(Math.floor(tNow)).padStart(2, '0') + ':00';
-    const accum = $('rainAccumDisplay'); if (accum) accum.innerText = c.rain.toFixed(1);
-    const rate = $('rainRateDisplay'); if (rate) rate.innerText = (tNow < S.dur ? S.rainRate : 0);
+    // 说明：旧版独立“降雨时序”菜单已并入本演示面板，不再向重复滑块同步读数。
     drawSection(); drawChart();
     window.applyDemoUniforms();
 }
@@ -169,9 +164,11 @@ window.initDemoPanel = function () {
         $('demoPlay').textContent = playing ? '⏸ 暂停' : '▶ 播放 72 小时';
         // 演示播放时切到 FS 风险图，并让降雨粒子配合
         const tm = $('textureMode');
-        if (playing && tm && tm.value !== 'riskMap' && tm.value !== 'satelliteFs') { tm.value = 'riskMap'; window.generate3DTerrain?.(); }
-        const precip = $('precipitation');
-        if (precip) precip.value = S.rainRate;
+        if (playing && tm && tm.value !== 'riskMap' && tm.value !== 'satelliteFs') {
+            tm.value = 'riskMap';
+            window.syncOverlayVisibility?.();
+            window.generate3DTerrain?.();
+        }
         if (window.rainSystemInstance) {
             window.rainSystemInstance.setIntensity(Math.min(1, S.rainRate / 60), 12000);
             window.rainSystemInstance.setOpacity(playing && tNow < S.dur ? 1.0 : 0.0);

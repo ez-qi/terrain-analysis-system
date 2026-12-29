@@ -4,8 +4,12 @@
 
   body, html { margin: 0; padding: 0; height: 100%; overflow: hidden; background-color: #0b0f19; color: #fff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
         #appContainer { display: flex; width: 100vw; height: 100vh; }
-        #sidebar { width: 420px; min-width: 280px; max-width: 800px; flex-shrink: 0; height: 100vh; background: rgba(15, 23, 42, 0.95); padding: 20px; box-sizing: border-box; overflow-y: auto; z-index: 10; border-right: 1px solid #1e293b; display: flex; flex-direction: column; gap: 15px;  scrollbar-width: none; -ms-overflow-style: none; }
-        #sidebar::-webkit-scrollbar { display: none; }
+        #sidebar { width: 380px; min-width: 300px; max-width: 680px; flex-shrink: 0; height: 100vh; background: rgba(15, 23, 42, 0.95); padding: 16px; box-sizing: border-box; overflow-y: auto; overflow-x: hidden; z-index: 10; border-right: 1px solid #1e293b; display: flex; flex-direction: column; gap: 12px;  scrollbar-width: thin; scrollbar-color: #334155 transparent; }
+        #sidebar::-webkit-scrollbar { width: 6px; }
+        #sidebar::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        /* 防止纵向 flex 压缩菜单容器导致内部 overflow:hidden 裁切内容 */
+        #sidebar > * { flex-shrink: 0; }
+        #demoScen button { width: auto; padding: 4px 10px; font-size: 0.75rem; border-radius: 9999px; line-height: 1.4; }
         #sidebarResizer { width: 6px; height: 100vh; cursor: col-resize; background: #1e293b; flex-shrink: 0; position: relative; z-index: 11; transition: background 0.2s; }
         #sidebarResizer:hover, #sidebarResizer.dragging { background: #3b82f6; }
         #viewport-container { flex-grow: 1; height: 100%; position: relative; min-width: 200px; }
