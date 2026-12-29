@@ -1,0 +1,65 @@
+{
+  "tag": "before",
+  "sites": {
+    "taishan": {
+      "metrics": {
+        "gridSize": 128,
+        "meshSize": 5000,
+        "vertices": 16641,
+        "indexType": "Uint16Array",
+        "maxIndex": 16640,
+        "indicesCount": 98304,
+        "meanDihedralDeg": 2.27,
+        "maxDihedralDeg": 72.41,
+        "dihedralOver5Pct": 7.4,
+        "dihedralOver10Pct": 3,
+        "measureMaxH": "127 - 1124 米",
+        "perf": null
+      },
+      "repeatGenerateMs": [
+        577,
+        1730,
+        506
+      ]
+    },
+    "fuji": {
+      "metrics": {
+        "gridSize": 128,
+        "meshSize": 5000,
+        "vertices": 16641,
+        "indexType": "Uint16Array",
+        "maxIndex": 16640,
+        "indicesCount": 98304,
+        "meanDihedralDeg": 3.76,
+        "maxDihedralDeg": 20.87,
+        "dihedralOver5Pct": 29.1,
+        "dihedralOver10Pct": 4.4,
+        "measureMaxH": "104 - 474 米",
+        "perf": null
+      },
+      "repeatGenerateMs": [
+        536,
+        584,
+        609
+      ]
+    }
+  },
+  "gs256": {
+    "generateMs": 2084,
+    "metrics": {
+      "gridSize": 256,
+      "meshSize": 5000,
+      "vertices": 66049,
+      "indexType": "Uint16Array",
+      "maxIndex": 65535,
+      "indicesCount": 393216,
+      "meanDihedralDeg": 2.67,
+      "maxDihedralDeg": 179.98,
+      "dihedralOver5Pct": 8.7,
+      "dihedralOver10Pct": 0.5,
+      "measureMaxH": "103 - 474 米",
+      "perf": null
+    }
+  },
+  "exceptions": []
+}
