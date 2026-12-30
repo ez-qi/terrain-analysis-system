@@ -41,3 +41,17 @@
 
 - 根因：Leaflet 1.9 `Icon.Default._getIconUrl` 将 CSS 探测到的 `imagePath` 拼到 Vite 导入的 `iconUrl` 前，产生重复路径 404，显示裂图与 alt "Marker"。
 - 修复后见 `after-map-marker-fix.png`：中心标记为内联 SVG 红色水滴（与选区红框同色），地图内裂图数为 0；默认 `L.marker` 图标也可正常加载（`naturalWidth=25 / 41`）。
+
+## 5. 阶段 1 坡度尺度改前基线复测（2026-12-30 补测）
+
+- 目的：补齐阶段 1 修坡度尺度之前的「改前初始 FS<1 面积占比」可复现基线。
+- 方法：`git worktree` 检出 `b9cfbbc`（阶段 1 之前）与 `75bfa1e`（阶段 1 之后），在同一台机器用同一默认参数（`meshSize=2400`、`gridSize=128`、`exaggeration=1.5`、场景 residual、植被 60%、饱和度 0.15、经纬各 0.1° 矩形选区、DEM 10×10 来自 Open-Meteo）无头 Chrome 打开页面，按各自 shader 的 FS 公式逐顶点统计（16641 个顶点）。
+- 原始数据：`metrics/stage1-baseline.json`；改前截图：`stage1-before-taishan.png`、`stage1-before-huashan.png`、`stage1-before-fuji.png`（富士山几乎整片红色，左侧面板仍显示 FS 1.29，正是阶段 1 要修的问题）。
+
+| 地点 | 改前 FS<1 占比（b9cfbbc） | 改前 FS<0.9 占比 | 改前由法线反推坡角 P50 / P90 | 改后同 DEM 同口径 FS<1 占比（75bfa1e） | 改后坡角 P50 / P90 |
+|---|---|---|---|---|---|
+| 泰山 | 40.72% | 24.37% | 39.1° / 54.9° | 0% | 11.1° / 18.6° |
+| 华山 | 66.57% | 52.98% | 49.1° / 62.8° | 0% | 15.4° / 25.2° |
+| 富士山 | 82.94% | 62.54% | 52.5° / 65.4° | 0% | 17.1° / 27.0° |
+
+- 口径说明：上表「改后」是阶段 1 提交 75bfa1e 在同一 10×10 DEM、同一选区下的结果（严格隔离阶段 1 的影响）；阶段 2/3 之后当前版本（48×48 SRTM 瓦片 + 方形选区）的 k=0 初始 FS<1 占比为泰山 0%、华山 0.397%、富士山 0%，见 `docs/screenshots/fs-calibration/metrics/s4-precheck.json`。

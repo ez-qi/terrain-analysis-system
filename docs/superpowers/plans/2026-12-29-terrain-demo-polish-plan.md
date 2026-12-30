@@ -3,7 +3,7 @@
 - **日期**: 2026-12-29（**2026-12-30 更新**；同日并入 **v3.1 修订补充**——免费大模型、安全收尾、对比模式、模型说明面板，见第 11 节）
 - **仓库**: `C:\Users\qi\Desktop\65sgq\65上官琦\terrain-analysis-system`
 - **依据**: `docs/superpowers/specs/2026-12-27-landslide-demo-design.md`、`docs/superpowers/specs/terrain-local-ai-modification-guide.md`
-- **当前代码状态**: `main` = `7237da8`（阶段 1–3、相机边界、地图标记、等高线标注均已合并）；工作分支 `feat/fs-calibration` 上有**阶段 4 的 7 个文件改动尚未提交**（等验收后提交）。未完成任务的排序见第 5、9、11.6 节。
+- **当前代码状态**: `main` = `caf9006`（阶段 1–4、阶段 10 混元大模型、阶段 5A 坡体 AB 剖面均已合并）；「立即项」已完成（阶段 1 改前基线复测写入 `docs/screenshots/demo-polish/metrics/stage1-baseline.json`，旧 key 残留 `js/config.local.js`、`client/.env` 已删）。未完成任务的排序见第 5、9、11.6 节（**下一项：阶段 5B**）。
 
 ---
 
@@ -20,22 +20,19 @@
 | 阶段 8（手册编号，原计划第 7 节） | 三维视口相机边界：`cameraBounds.js` 按选区尺寸与高差动态限制视距、远裁剪面与平移范围 | `fix/camera-zoom-limits` → `e8ba135` | `docs/screenshots/demo-polish/metrics/camera-bounds-after.json` + 截图 |
 | 补丁 | 小地图选区中心标记裂图修复（内联红色水滴 SVG） | `fix/map-marker-icon` → `bb69bdc` | `after-map-marker-fix.png` |
 | 补丁（等高线标注） | 等高线数值与地形深度冲突闪烁：透明描边文字、`center(0.5,0)`+悬浮抬升、`depthTest:false`、遮挡淡出 | `fix/contour-label-depth` → `5604ca1`（合并 `7237da8`） | `s8-label-*.png`（在 `Desktop\65sgq`，待归档） |
+| 阶段 4 | FS 标定收尾：厚度耦合 `f=clamp(1−k(β−βref),0.4,1.25)`、>55° 基岩掩膜、`fsField.js` 与 `FS<1` 面积占比统计 | `feat/fs-calibration` → `fabd18a`（合并 `760b467`） | `docs/screenshots/fs-calibration/` 截图 + metrics |
+| 阶段 10 | 混元（腾讯云 TokenHub `hy4-flash`）为主、DeepSeek 兜底的多供应商 LLM 代理 | `feat/hunyuan-llm` → `70ffd60`（合并 `760b467`） | server 单测 20/20 |
+| 阶段 5A | 三维点选坡体 + A—B 真实剖面 + 代表坡角联动 + 读数口径说明；FS 曲线纵轴自适应、剖面坡面 β 线随滑块旋转 | `feat/patch-profile` → `fc112ec`（合并 `caf9006`） | `docs/screenshots/patch-profile/` + `docs/thesis/fs-reading-and-defense-qa.md` |
 
-### 🟡 已实现、待验收提交（不进 main 之前不再做别的阶段）
+### 🟡 已实现、待验收提交
 
-| 阶段 | 任务 | 分支 / 工作区 | 数据与截图 |
-|---|---|---|---|
-| 阶段 4 | FS 标定收尾：坡度—土层厚度耦合 `f=clamp(1−k(β−βref),0.4,1.25)`（`βref`=场景标定坡角 32/38/24，k 可调 0/0.01/0.02，默认 0.01）、可选 >55° 基岩灰掩膜（默认开）、图例、语义说明、按顶点实时统计 `FS<1` 面积占比 | `feat/fs-calibration`，未提交：`M index.html / js/demoPanel.js / js/main.js / js/shaders.js / package.json`，`?? js/fsField.js / test/fsField.test.mjs` | `C:\Users\qi\Desktop\65sgq\s4-experiment-results.json`（三地初始/12h/22h × 三档 k）、`s4-bedrock-check.json`、`s4-*.png`（12 张） |
-
-阶段 4 测试与构建：`npm test` 39/39 通过（新增 `fsField.test.mjs` 6 条），`npm run build` 成功，`slopeModel.js` 未改。验收后建议把 `s4-*.png` 与两份 JSON 归档到 `docs/screenshots/fs-calibration/` 再提交。
+（无）
 
 ### ⬜ 未完成（按建议执行顺序排列，详见第 5、9、11.6 节）
 
 | 序 | 新阶段 | 内容 | 来源 | 依赖 | 建议分支 |
 |---|---|---|---|---|---|
-| 1 | **10（新增）** | 免费大模型接入：智谱 GLM 免费为主、DeepSeek 兜底、前端本地规则最后兜底（仅改 server proxy 与 .env，不改 3D/DOM） | v3.1 审查 §2.1 | 阶段 4 提交后立即做 | `feat/llm-provider-fallback` |
-| 2 | **5A** | 三维点击选坡体 → AB 剖面线 + 真实剖面图 + 该坡体拟合坡角自动填面板（合并原 A′ 与 D；点选读数） | 用户想法①前半 + 原手册 5A/D | 阶段 4 提交后从 main 切 | `feat/patch-profile` |
-| 3 | **5B** | 局部坡体形变：拖动「坡角」滑块，被选中那一块山体真实变陡/变缓，AB 剖面、3D FS 着色、FS 曲线同步；可一键恢复；含大模型 beta 指令联动 | 用户想法①后半 + v3.1 §3.1 | 依赖 5A 的选中态与剖面采样 | `feat/patch-deform` |
+| 1 | **5B** | 局部坡体形变：拖动「坡角」滑块，被选中那一块山体真实变陡/变缓，AB 剖面、3D FS 着色、FS 曲线同步；可一键恢复；含大模型 beta 指令联动 | 用户想法①后半 + v3.1 §3.1 | 依赖 5A 的选中态与剖面采样 | `feat/patch-deform` |
 | 4 | **5C** | 降雨粒子落到坡面上（读当前 mesh 高度，非 baseline）；粒子数/速度随演示雨强分档 | 原手册阶段 5 之 B | 可复用 5A 的高度采样 | `feat/rain-on-slope` |
 | 5 | **6（新增）** | 三维植被小树：InstancedMesh 低多边形树，数量随「植被覆盖」滑块 0–100% 变化；5B 形变后重新贴地 | 用户想法② | 依赖地形高度查询（与 5C 同源） | `feat/veg-instancing` |
 | 6 | **7（原 6 顺延）** | FS 失稳后冻结：首次 `FS<1` 后曲线/读数定格不再回升，播放自动停在失稳时刻 | 原手册阶段 6 | 独立 | `fix/fs-freeze-after-failure` |
@@ -46,10 +43,10 @@
 | 后续可选 | 岩层侧壁 AI 分层 | 侧壁由纯色改为 AI 生成的示意地层带（已讨论方案，未立项） | 之前讨论 | 可选，答辩前有余力再做 | — |
 | 暂缓 | TWI / 坡向耦合 / 2D 边框变色 | 手册阶段 5 已写明暂缓理由（DEM 分辨率、系数主观、非重点） | — | — | — |
 
-**⚡ 立即执行（不等任何阶段，由用户本人完成，约 5 分钟）**：
+**✅ 立即执行项（2026-12-30 已完成）**：
 
-1. **轮换 DeepSeek key**：仓库公开在 GitHub 上，**旧提交里曾把 key 写进 `js/config.js`**（`537a53c 修复api泄露` 之前的历史版本，文档不记 key 具体内容），虽然 `537a53c` 删除了它并加了 `.gitignore`，但 **git 历史不会因后来删除而消失**，任何人克隆仓库都能翻出旧 key；此外本机根目录 `.env` 里是当前生效 key，未入库的 `js/config.local.js` 还留有一个已无代码引用的旧 key。处理步骤：① DeepSeek 控制台 → API keys → 删除历史旧 key 与 `js/config.local.js` 对应的旧 key，新建一把 key 填入根目录 `.env` 的 `DEEPSEEK_API_KEY`；② 删除无引用的 `js/config.local.js`（避免本机残留）；③ 如还想彻底清净历史，可后续用 `git filter-repo`/BFG 重写并强推，但 key 已轮换后非必须。（README 当前已是占位符 `your_deepseek_api_key`，`git log -S 'sk-' -- README.md` 为空。）
-2. **复测阶段 1 改前基线**：用 `git worktree add ../tas-baseline b9cfbbc` 检出阶段 1 之前的版本，装依赖后跑同一套三地测量脚本，得出可复现的「改前 FS<1 占比」写入 `docs/screenshots/demo-polish/metrics/stage1-baseline.json`（不要凭记忆填数）。
+1. **轮换 DeepSeek key + 清理残留**：`.env` 已换为新 key（与旧 key 不同）；本机残留的 `js/config.local.js` 与 `client/.env`（含旧 key，均在 `.gitignore` 内、代码无引用）已删除。
+2. **复测阶段 1 改前基线**：已用 `git worktree` 检出 `b9cfbbc`（改前）与 `75bfa1e`（改后）在同 DEM、同默认参数下实测三地：改前初始 FS<1 占比 泰山 40.72% / 华山 66.57% / 富士山 82.94%，改后均为 0%；写入 `docs/screenshots/demo-polish/metrics/stage1-baseline.json`，改前截图 `stage1-before-{taishan,huashan,fuji}.png`，说明见 `docs/screenshots/demo-polish/README.md` 第 5 节。
 
 ---
 
@@ -556,10 +553,10 @@
 
 | 执行序 | 阶段 | 状态 | 分支 | 前置/说明 |
 |---|---|---|---|---|
-| 0 | 立即项：key 轮换 + 阶段 1 改前基线复测 | ⬜ 用户本人 | — | 5 分钟；worktree 检出 `b9cfbbc` |
-| 1 | 阶段 4 FS 标定 | 🟡 待验收提交 | `feat/fs-calibration` | 验收后归档 `s4-*` 到 `docs/screenshots/fs-calibration/` 并合并 main |
-| 2 | 阶段 10 免费大模型 | ⬜ | `feat/llm-provider-fallback` | server-only，紧随 4，先验证零计费 |
-| 3 | 阶段 5A 坡体剖面 | ⬜ | `feat/patch-profile` | 只读联动 |
+| 0 | 立即项：key 轮换 + 阶段 1 改前基线复测 | ✅ 已完成 | — | 基线数据见 `stage1-baseline.json`；旧 key 残留已删 |
+| 1 | 阶段 4 FS 标定 | ✅ 已合并 | `feat/fs-calibration` | `760b467`，归档在 `docs/screenshots/fs-calibration/` |
+| 2 | 阶段 10 混元大模型 | ✅ 已合并 | `feat/hunyuan-llm` | `70ffd60`（合并 `760b467`）；原智谱方案备选 |
+| 3 | 阶段 5A 坡体剖面 | ✅ 已合并 | `feat/patch-profile` | `caf9006`；含 FS 曲线量程/坡面 β 联动/读数口径 |
 | 4 | 阶段 5B 局部形变 | ⬜ | `feat/patch-deform` | 含 LLM 指令联动、形变切 riskMap |
 | 5 | 阶段 5C 雨粒子 | ⬜ | `feat/rain-on-slope` | 读当前 mesh 高度 |
 | 6 | 阶段 6 植被小树 | ⬜ | `feat/veg-instancing` | 形变后重贴地 |
