@@ -5,7 +5,7 @@ const router = Router();
 
 /**
  * POST /api/proxy/ai
- * 代理大模型请求（默认腾讯云 TokenHub 混元，DeepSeek 可选兜底）
+ * 代理大模型请求（默认顺序：超算互联网 SCNet GLM-5.3-Flash → 腾讯云混元 → DeepSeek 兜底）
  * Body: { prompt: string, type?: "geo" | "eco" | "command" | "explain" }
  *   type="geo" (默认): 地名→经纬度解析
  *   type="eco"       : 生态灾害分析

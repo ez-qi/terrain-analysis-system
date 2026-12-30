@@ -2,11 +2,27 @@ import { config } from '../config/index.js';
 
 /**
  * 组装可用的大模型供应商列表（按优先级排序）：
- * - 默认混元（TokenHub，OpenAI 兼容接口）在前，DeepSeek 作为兜底；
+ * - 默认顺序：SCNet（超算互联网 GLM-5.3-Flash）→ 腾讯云混元 → DeepSeek；
  * - 未配置某家 key 时自动跳过；
- * - 可通过 LLM_PROVIDER=deepseek 调换优先级。
+ * - 可通过 LLM_PROVIDER=scnet|hunyuan|deepseek 指定某个供应商排在最前。
  */
 export function buildProviders(cfg = config) {
+  const scnet = {
+    name: 'scnet',
+    url: `${cfg.scnetBaseUrl}/chat/completions`,
+    key: cfg.scnetKey,
+    model: cfg.scnetModel,
+    // SCNet 的 GLM-5.3-Flash：关闭深度思考 + 推理强度 low（降低首字延迟）
+    extraBody: {
+      ...(cfg.scnetThinking === 'enabled' ? {} : { enable_thinking: false }),
+      reasoning_effort: cfg.scnetReasoningEffort || 'low',
+    },
+    // 若网关因不兼容参数返回 400：先去掉 enable_thinking 仅保留 reasoning_effort，再退回不带额外参数（见 callProvider）
+    relaxedExtras: [
+      { reasoning_effort: cfg.scnetReasoningEffort || 'low' },
+      {},
+    ],
+  };
   const hunyuan = {
     name: 'hunyuan',
     url: `${cfg.hunyuanBaseUrl}/chat/completions`,
@@ -23,9 +39,10 @@ export function buildProviders(cfg = config) {
     key: cfg.deepseekKey,
     model: cfg.deepseekModel,
   };
-  const list = [hunyuan, deepseek].filter((p) => Boolean(p.key));
-  if (cfg.llmProvider === 'deepseek') {
-    list.sort((a, b) => (a.name === 'deepseek' ? -1 : b.name === 'deepseek' ? 1 : 0));
+  const list = [scnet, hunyuan, deepseek].filter((p) => Boolean(p.key));
+  if (cfg.llmProvider === 'scnet' || cfg.llmProvider === 'hunyuan' || cfg.llmProvider === 'deepseek') {
+    const pref = cfg.llmProvider;
+    list.sort((a, b) => (a.name === pref ? -1 : b.name === pref ? 1 : 0));
   }
   return list;
 }
@@ -79,30 +96,40 @@ async function callProvider(provider, system, user, { timeoutMs = config.llmTime
     { role: 'system', content: system },
     { role: 'user', content: user },
   ];
-  const extra = provider.extraBody || {};
-  let result;
-  try {
+  // 额外请求体依次尝试：先主参数（如 SCNet 的 enable_thinking=false + reasoning_effort=low），
+  // 若网关以 400 拒绝不兼容字段，再逐级退化到 relaxedExtras（去掉 enable_thinking → 不带额外参数）
+  const extras = [provider.extraBody || {}, ...(provider.relaxedExtras || [])];
+  let result = null, lastErr = null;
+  for (const extra of extras) {
     // 优先启用 JSON 模式
-    result = await requestOnce(provider, {
-      ...extra,
-      model: provider.model,
-      messages: baseMessages,
-      response_format: { type: 'json_object' },
-      stream: false,
-    }, timeoutMs, fetchImpl);
-  } catch (e) {
+    try {
+      result = await requestOnce(provider, {
+        ...extra,
+        model: provider.model,
+        messages: baseMessages,
+        response_format: { type: 'json_object' },
+        stream: false,
+      }, timeoutMs, fetchImpl);
+      break;
+    } catch (e) {
+      if (e?.status !== 400) throw e;
+      lastErr = e;
+    }
     // 某些模型/供应商不支持 response_format 时，去掉该参数重试一次
-    if (e?.status === 400) {
+    try {
       result = await requestOnce(provider, {
         ...extra,
         model: provider.model,
         messages: baseMessages,
         stream: false,
       }, timeoutMs, fetchImpl);
-    } else {
-      throw e;
+      break;
+    } catch (e) {
+      if (e?.status !== 400) throw e;
+      lastErr = e;
     }
   }
+  if (!result) throw lastErr || new Error('请求失败');
   const content = result?.choices?.[0]?.message?.content || '';
   return extractJson(content);
 }
@@ -113,7 +140,7 @@ async function callProvider(provider, system, user, { timeoutMs = config.llmTime
  */
 export async function chatJson({ system, user, providers = buildProviders(), logger = console, ...opts }) {
   if (!providers.length) {
-    throw new Error('未配置大模型密钥：请在 .env 中设置 HUNYUAN_API_KEY（腾讯云 TokenHub 混元）或 DEEPSEEK_API_KEY');
+    throw new Error('未配置大模型密钥：请在 .env 中设置 SCNET_API_KEY（超算互联网 GLM-5.3-Flash）、HUNYUAN_API_KEY（腾讯云混元）或 DEEPSEEK_API_KEY');
   }
   const failures = [];
   for (const provider of providers) {
