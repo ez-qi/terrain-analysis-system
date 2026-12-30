@@ -182,6 +182,7 @@ function disposeTemporaryMaterial(material) {
     material.dispose();
 }
 
+let lastTerrainGeoKey = null;
 async function generate3DTerrain() {
     const seq = ++terrainLoadSeq;
     const tStart = performance.now();
@@ -197,6 +198,9 @@ async function generate3DTerrain() {
     const contourColor = document.getElementById('contourColor').value;
     const textureMode = document.getElementById('textureMode').value;
     const size = parseFloat(document.getElementById('meshSize').value);
+    const geoKey = [lat.toFixed(5), lon.toFixed(5), size, exaggeration, gridSize].join(',');
+    const geoChanged = geoKey !== lastTerrainGeoKey;
+    lastTerrainGeoKey = geoKey;
     const contourLineWidth = parseFloat(document.getElementById('contourLineWidth').value);
     const azimuthVal = parseFloat(document.getElementById('lightAzimuth').value);
 
@@ -352,6 +356,13 @@ async function generate3DTerrain() {
         window.rainSystemInstance?.setOpacity(1.0);
     }
 
+    // 阶段 5A：首次生成或换地区/换选区/改几何参数后清空选中坡体并应用新地区山地 P70 自动坡角；
+    // 仅切换贴图模式等不改变几何的重建保留当前点选并刷新高亮贴合。
+    if (geoChanged) {
+        window.clearPatchSelection?.({ reason: 'terrain' });
+    } else {
+        window.refreshPatchSelection?.();
+    }
     window.applyDemoUniforms?.();
     loadingEl.style.display = 'none';
     window.isFirstRender = false;

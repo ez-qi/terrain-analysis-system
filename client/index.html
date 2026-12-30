@@ -77,6 +77,8 @@
                         </div>
                         <div id="demoStatus" class="text-base font-bold">稳定</div>
                     </div>
+                    <div class="text-[10px] text-slate-400 leading-snug -mt-1">FS = 抗滑力 ÷ 下滑力，没有上限：&lt;1 失稳、1–1.1 临界、≥1.1 稳定；≥2 表示安全储备很充足（缓坡或坡角调小时会出现）。</div>
+                    <div id="fsBasisNote" class="text-[10px] text-sky-300/80 leading-snug -mt-1">读数口径：—</div>
                     <div class="flex gap-2 items-center">
                         <button id="demoPlay" class="btn-ai" style="flex:2;width:auto;min-width:0">▶ 播放 72 小时</button>
                         <button id="demoReset" class="px-3 py-2 rounded-lg bg-slate-700 text-slate-200 text-sm" style="flex:1;width:auto;min-width:0">重置</button>
@@ -84,8 +86,9 @@
 
                     <div class="border-t border-slate-800 pt-2 flex flex-col gap-2">
                         <div class="slider-container">
-                            <label><span>坡角</span> <span><span id="demoBetaVal">32</span>°</span></label>
-                            <input type="range" id="demoBeta" min="20" max="45" step="1" value="32">
+                            <label><span>坡角</span> <span><span id="demoBetaVal">32</span>° <span id="betaSourceTag" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300">场景默认</span></span></label>
+                            <input type="range" id="demoBeta" min="10" max="45" step="0.1" value="32">
+                            <div id="regionBetaInfo" class="text-[10px] text-slate-400 mt-0.5">本区典型坡度 —（山地P70）</div>
                         </div>
                         <div class="slider-container">
                             <label><span>降雨强度</span> <span><span id="demoRainRateVal">25</span> mm/h</span></label>
@@ -138,6 +141,7 @@
                                 <span><i style="display:inline-block;width:8px;height:8px;background:#e61a1a;border-radius:2px;margin-right:3px"></i>&lt;0.9 红</span>
                                 <span><i style="display:inline-block;width:8px;height:8px;background:#7a7d85;border-radius:2px;margin-right:3px"></i>基岩</span>
                             </div>
+                            <div class="text-[10px] text-slate-400 leading-snug">图例说明：热力图与下方面积占比按每个顶点的真实坡度逐点计算 FS；上方大字读数是「代表坡角」一块均质坡的结果，两者不必相等。</div>
                             <div class="flex items-center justify-between pt-1 border-t border-slate-800">
                                 <span>本区 FS&lt;1 面积占比</span>
                                 <b id="fsFailRatio" style="color:#4ade80">—</b>
@@ -146,9 +150,30 @@
                         </div>
                     </div>
 
+                    <div class="border-t border-slate-800 pt-2 flex flex-col gap-2 bg-slate-900 bg-opacity-40 p-2 rounded">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold text-slate-300">坡体点选与 A—B 剖面</span>
+                            <button id="clearPatchBtn" class="px-2 py-0.5 rounded text-[11px] bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer" style="width:auto;min-width:0">清除选中</button>
+                        </div>
+                        <div id="patchStatusText" class="text-[11px] text-slate-400 leading-snug">未选中：单击 3D 地形选择坡体（拖拽旋转不误选）</div>
+                        <div class="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] text-slate-300">
+                            <span>点坡度 <b id="patchSlope" class="text-sky-300">—</b></span>
+                            <span>坡向 <b id="patchAspect" class="text-sky-300">—</b></span>
+                            <span>真实高程 <b id="patchElev" class="text-emerald-300">—</b></span>
+                            <span>拟合坡角 <b id="patchFitBeta" class="text-amber-300">—</b></span>
+                            <span>点位 FS（逐点） <b id="patchPointFs" class="text-slate-100">—</b></span>
+                            <span>拟合β FS <b id="patchFitFs" class="text-slate-100">—</b></span>
+                        </div>
+                        <div id="patchCoord" class="text-[10px] text-slate-500 font-mono">选中后显示经纬度与 AB 方向</div>
+                        <div class="slider-container">
+                            <label><span>坡体圆半径（占选区边长）</span> <span id="patchRadiusVal" class="text-blue-400 font-bold">15%</span></label>
+                            <input type="range" id="patchRadius" min="5" max="30" step="1" value="15">
+                        </div>
+                    </div>
+
                     <div class="border-t border-slate-800 pt-2 flex flex-col gap-2">
-                        <div class="text-[11px] font-bold text-slate-400">边坡剖面演化示意</div>
-                        <canvas id="demoSection" width="640" height="400" class="w-full rounded-lg" style="background:rgba(15,23,42,0.6)"></canvas>
+                        <div id="patchSectionTitle" class="text-[11px] font-bold text-slate-400">边坡剖面示意（未选中坡体）</div>
+                        <canvas id="demoSection" width="640" height="400" class="w-full rounded-lg" style="background:#0f172a"></canvas>
                         <div class="text-[11px] font-bold text-slate-400 mt-1">安全系数 FS 变化曲线</div>
                         <canvas id="demoChart" width="640" height="300" class="w-full rounded-lg" style="background:rgba(15,23,42,0.6)"></canvas>
                         <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-slate-300 bg-slate-900 bg-opacity-40 p-2 rounded">
@@ -267,7 +292,7 @@
             <div class="text-xs text-slate-300">高程数据源: <span id="measureStyle" class="text-yellow-400 font-semibold">SRTM 真实地形</span></div>
             <div class="text-xs text-slate-300">区域中心: <span id="measureCoord" class="text-white font-mono">117.1000, 36.2500</span></div>
             <div class="text-xs text-slate-300">选点高程: <span id="measureHeight" class="text-emerald-400 font-bold font-mono">-- 米</span></div>
-            <div class="text-[10px] text-slate-500 mt-1 border-t border-slate-800 pt-1">* 提示: 鼠标左键点击 3D 模型表面可高精度测高</div>
+            <div class="text-[10px] text-slate-500 mt-1 border-t border-slate-800 pt-1">* 提示: 单击 3D 模型选择坡体并测真实海拔（拖拽旋转不触发）</div>
         </div>
 
         <!-- 加载遮罩 -->
