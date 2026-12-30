@@ -3,7 +3,7 @@
 - **日期**: 2026-12-29（**2026-12-30 更新**；同日并入 **v3.1 修订补充**——免费大模型、安全收尾、对比模式、模型说明面板，见第 11 节）
 - **仓库**: `C:\Users\qi\Desktop\65sgq\65上官琦\terrain-analysis-system`
 - **依据**: `docs/superpowers/specs/2026-12-27-landslide-demo-design.md`、`docs/superpowers/specs/terrain-local-ai-modification-guide.md`
-- **当前代码状态**: `main` = `caf9006`（阶段 1–4、阶段 10 混元大模型、阶段 5A 坡体 AB 剖面均已合并）；「立即项」已完成（阶段 1 改前基线复测写入 `docs/screenshots/demo-polish/metrics/stage1-baseline.json`，旧 key 残留 `js/config.local.js`、`client/.env` 已删）。未完成任务的排序见第 5、9、11.6 节（**下一项：阶段 5B**）。
+- **当前代码状态**: `main` = `caf9006`（阶段 1–4、阶段 10 混元大模型、阶段 5A 坡体 AB 剖面均已合并）；「立即项」已完成（阶段 1 改前基线复测写入 `docs/screenshots/demo-polish/metrics/stage1-baseline.json`，旧 key 残留 `js/config.local.js`、`client/.env` 已删）。未完成任务的排序见第 5、9、11.6 节（**当前：阶段 5B 已实现并提交（`feat/patch-deform`），待合并 main；下一项：阶段 5C**）。
 
 ---
 
@@ -230,7 +230,7 @@
 ## 6. 已确认点（2026-12-30 用户确认：全部按推荐执行）
 
 1. **阶段 4 的 `k` 默认值**：✅ 确认**默认保持 `0.01`**（按钮保留 0/0.01/0.02 三档作演示对比）；三地初始态在默认 5000 m 选区下主打绿黄，华山仅 0.40%（k=0）/0.17%（k=0.01）临界点，不为好看调绿的结论保留。确认后提交阶段 4。
-2. **阶段 5B 形变幅度**：✅ 确认面板坡角滑杆保持 20°–45°，形变上额外限幅 ±15°，UI 标注「局部坡体形变为教学演示，非实测地形」。
+2. **阶段 5B 形变幅度**：✅ 面板坡角滑杆无选中时保持 `10°–45°`，选中坡体后按该坡体原始拟合 β 自适应 `[orig−15°, orig+15°] ∩ [min(orig, 2°), 45°]`（A，`patchBetaRange`）；`deformPatch` 目标下限由 12° 改为 `min(orig, 2°)`（B），上限 60° 与 ±15° 幅度上限保留；UI 标注「局部坡体形变为教学演示，非实测地形」。
 3. **阶段 6 小树密度上限**：✅ 确认默认候选 **150 棵**、随植被 0–100% 线性显隐（InstancedMesh 下极轻）。
 4. **阶段 9 浮动面板默认布局**：✅ 确认按推荐：左侧 `site` + `demo`，右上 `ai`，`ai` 下方 `view`（默认折叠），`#measurementPanel` 留右下；**移除 `#sidebarResizer`**（面板固定宽 340–360 px）；**接受 `localStorage` 记忆布局**并带「重置布局」按钮。
 5. **阶段 10 免费大模型**：智谱 GLM 的模型 ID 以控制台实际为准（`glm-4.7-flash` 需确认官方 model 名、JSON 模式与免费额度），确认后写入 `.env` 的 `ZHIPU_API_KEY`；DeepSeek 作为兜底保留原 key。
@@ -476,7 +476,7 @@
 | 相机边界 | 最远视距、地形占视口高度比、远裁剪面 | `docs/screenshots/demo-polish/metrics/camera-bounds-after.json` |
 | 等高线标注 | 改前（方框遮字/穿地闪烁）/改后（透明描边+遮挡淡出）截图 | `Desktop\65sgq\s8-label-*.png`，待归档 |
 | 阶段 5A 坡体剖面 | 三地选中点 `{elev, slopeDeg, aspect, fitBeta, p70, p90, profileLength}`、剖面 64 点高程 | 待采集 |
-| 阶段 5B 局部形变 | 三地 × 目标坡角(orig∓10°) × k 三档：`fitBetaAfter`、`changedVertices`、`volumeDeltaM3`、`FS<1` 占比改前/改后、圆外顶点最大位移（应为 0） | 待采集 |
+| 阶段 5B 局部形变 | 三地 × 目标坡角(orig∓10°) × k 三档：`fitBetaAfter`、`changedVertices`、`volumeDeltaM3`、`FS<1` 占比改前/改后、圆外顶点最大位移（应为 0） | ✅ 已采集归档：`docs/screenshots/patch-deform/metrics/s5b-results.json`（5% 坡体半径，圆外位移均 0，还原顶点差 0，详见目录 README） |
 | 阶段 5C 雨粒子 | 雨强 0/8/25/60 的粒子数、贴地率（y≥地表 100%）、帧率 | 待采集 |
 | 阶段 6 植被小树 | veg 0/30/60/100 的 `actualCount`、`groundErrorMax`、`updateMs`、`drawCalls`、fps | 待采集 |
 | 阶段 7 失稳冻结 | failT、失稳后 `max|fs(t)−fs(failT)|`（应=0）、小雨场景雨停后 FS 回升值（应 >0） | 待采集 |
@@ -557,7 +557,7 @@
 | 1 | 阶段 4 FS 标定 | ✅ 已合并 | `feat/fs-calibration` | `760b467`，归档在 `docs/screenshots/fs-calibration/` |
 | 2 | 阶段 10 混元大模型 | ✅ 已合并 | `feat/hunyuan-llm` | `70ffd60`（合并 `760b467`）；原智谱方案备选 |
 | 3 | 阶段 5A 坡体剖面 | ✅ 已合并 | `feat/patch-profile` | `caf9006`；含 FS 曲线量程/坡面 β 联动/读数口径 |
-| 4 | 阶段 5B 局部形变 | ⬜ | `feat/patch-deform` | 含 LLM 指令联动、形变切 riskMap |
+| 4 | 阶段 5B 局部形变 | ✅ 已提交（待合并） | `feat/patch-deform` | 含 LLM 指令联动、形变切 riskMap；滑杆按原始 β 自适应量程 ±15°、形变下限 min(orig,2°)；单测 53/53 |
 | 5 | 阶段 5C 雨粒子 | ⬜ | `feat/rain-on-slope` | 读当前 mesh 高度 |
 | 6 | 阶段 6 植被小树 | ⬜ | `feat/veg-instancing` | 形变后重贴地 |
 | 7 | 阶段 7 失稳冻结 | ⬜ | `fix/fs-freeze-after-failure` | 独立 |

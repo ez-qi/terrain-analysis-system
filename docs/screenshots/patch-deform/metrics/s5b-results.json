@@ -1,0 +1,494 @@
+{
+  "phase": "5B-patch-deform",
+  "branch": "feat/patch-deform",
+  "gitCommit": "8c8df6070824a847ae8432b929462980e2b2c0cd",
+  "gitDirty": true,
+  "date": "2026-12-30T14:03:53.767Z",
+  "params": {
+    "meshSize": 5000,
+    "gridSize": 128,
+    "exaggeration": 1.5,
+    "scen": "residual",
+    "rainRate": 25,
+    "dur": 24,
+    "veg": 60,
+    "thicknessK": 0.01,
+    "bedrockMask": true,
+    "patchRadiusPct": 5,
+    "patchRadiusNote": "5% 半径对应地面 R≈1.16km / AB≈2.32km，代表单块边坡（默认15%在5000m选区下对应7km剖面会平均掉坡角）",
+    "defaultTextureMode": "satelliteFs"
+  },
+  "nodeVersion": "v22.23.2",
+  "browserVersion": "Chrome/159.0.8154.113",
+  "offlineOrFallback": false,
+  "demSource": "泰山:terrarium(48x48); 华山:terrarium(48x48); 富士山:terrarium(48x48)",
+  "demSources": {
+    "泰山": {
+      "source": "terrarium",
+      "resolution": 48
+    },
+    "华山": {
+      "source": "terrarium",
+      "resolution": 48
+    },
+    "富士山": {
+      "source": "terrarium",
+      "resolution": 48
+    }
+  },
+  "sites": {
+    "taishan": {
+      "name": "泰山",
+      "centerUV": {
+        "u": 0.5625,
+        "v": 0.4921875
+      },
+      "before": {
+        "fsFailRatioPct": 0,
+        "fsMin": 1.1507852049131466,
+        "meanFs": 1.9803784776649143,
+        "panelBeta": 22.3,
+        "patchFitBetaRaw": 22.2704209124489,
+        "textureMode": "satelliteFs",
+        "uTextureMode": 3,
+        "satelliteZoom": 12,
+        "demSource": "terrarium",
+        "demResolution": 48,
+        "baselineVertexCount": 16641
+      },
+      "origBeta": 22.2704209124489,
+      "targets": [
+        {
+          "panelBeta": 12.3,
+          "origBetaDeg": 22.2704209124489,
+          "targetBetaDeg": 12.3,
+          "effectiveTargetBetaDeg": 12.3,
+          "fitBetaAfter": 14.697176401817877,
+          "fitBetaRawAfter": 14.697176401817877,
+          "changedVertices": 128,
+          "isOriginal": false,
+          "clampedTarget": false,
+          "clampedByDeltaH": false,
+          "maxDeltaH": 199.61,
+          "volumeDeltaM3": 0,
+          "fsFailRatioBeforePct": 0,
+          "fsFailRatioAfterPct": 0.012018508503094766,
+          "minFsAfter": 0.9760973447143559,
+          "fsFailRatioDeltaPct": 0.012,
+          "pointSlopeDegAfter": 14.64,
+          "outsideMaxDisplacementMeters": 0,
+          "textureMode": "riskMap",
+          "autoSwitchedMode": true,
+          "uTextureMode": 2,
+          "meshUnchangedRef": true,
+          "requestedTargetBeta": 12.27
+        },
+        {
+          "panelBeta": 22.3,
+          "origBetaDeg": 22.2704209124489,
+          "targetBetaDeg": 22.2704209124489,
+          "effectiveTargetBetaDeg": 22.2704209124489,
+          "fitBetaAfter": 22.270420912448913,
+          "fitBetaRawAfter": 22.270420912448913,
+          "changedVertices": 0,
+          "isOriginal": true,
+          "clampedTarget": false,
+          "clampedByDeltaH": false,
+          "maxDeltaH": 0,
+          "volumeDeltaM3": 0,
+          "fsFailRatioBeforePct": 0,
+          "fsFailRatioAfterPct": 0,
+          "minFsAfter": 1.1507852049131466,
+          "fsFailRatioDeltaPct": 0,
+          "pointSlopeDegAfter": 24.36,
+          "outsideMaxDisplacementMeters": 0,
+          "textureMode": "satelliteFs",
+          "autoSwitchedMode": false,
+          "uTextureMode": 3,
+          "meshUnchangedRef": true,
+          "requestedTargetBeta": 22.27
+        },
+        {
+          "panelBeta": 32.3,
+          "origBetaDeg": 22.2704209124489,
+          "targetBetaDeg": 32.3,
+          "effectiveTargetBetaDeg": 32.3,
+          "fitBetaAfter": 30.144423603241524,
+          "fitBetaRawAfter": 30.144423603241524,
+          "changedVertices": 128,
+          "isOriginal": false,
+          "clampedTarget": false,
+          "clampedByDeltaH": false,
+          "maxDeltaH": 232.08,
+          "volumeDeltaM3": 0,
+          "fsFailRatioBeforePct": 0,
+          "fsFailRatioAfterPct": 0.012018508503094766,
+          "minFsAfter": 0.9897960785754929,
+          "fsFailRatioDeltaPct": 0.012,
+          "pointSlopeDegAfter": 34.04,
+          "outsideMaxDisplacementMeters": 0,
+          "textureMode": "riskMap",
+          "autoSwitchedMode": true,
+          "uTextureMode": 2,
+          "meshUnchangedRef": true,
+          "requestedTargetBeta": 32.27
+        }
+      ],
+      "kSweep": [
+        {
+          "k": 0,
+          "fsFailRatioBeforePct": 0,
+          "fsFailRatioAfterPct": 0.060092542515473836,
+          "minFsBefore": 1.1269708947064878,
+          "minFsAfter": 0.9070832857525354
+        },
+        {
+          "k": 0.01,
+          "fsFailRatioBeforePct": 0,
+          "fsFailRatioAfterPct": 0.012018508503094766,
+          "minFsBefore": 1.1507852049131466,
+          "minFsAfter": 0.9897960785754929
+        },
+        {
+          "k": 0.02,
+          "fsFailRatioBeforePct": 0,
+          "fsFailRatioAfterPct": 0,
+          "minFsBefore": 1.1771037773226247,
+          "minFsAfter": 1.103735350249473
+        }
+      ],
+      "restore": {
+        "buttonWasEnabledDuringDeform": true,
+        "buttonDisabledAfterRestore": true,
+        "maxVertexDiffVsBaseline": 0,
+        "panelBetaAfterRestore": 22.3,
+        "textureModeAfterRestore": "satelliteFs",
+        "uTextureModeAfterRestore": 3,
+        "fsFailRatioAfterRestorePct": 0
+      }
+    },
+    "huashan": {
+      "name": "华山",
+      "centerUV": {
+        "u": 0.515625,
+        "v": 0.5
+      },
+      "before": {
+        "fsFailRatioPct": 0.1742683732948741,
+        "fsMin": 0.9695681032650475,
+        "meanFs": 1.9013769827461497,
+        "panelBeta": 25.2,
+        "patchFitBetaRaw": 25.192291332703483,
+        "textureMode": "satelliteFs",
+        "uTextureMode": 3,
+        "satelliteZoom": 12,
+        "demSource": "terrarium",
+        "demResolution": 48,
+        "baselineVertexCount": 16641
+      },
+      "origBeta": 25.192291332703483,
+      "targets": [
+        {
+          "panelBeta": 15.2,
+          "origBetaDeg": 25.192291332703483,
+          "targetBetaDeg": 15.2,
+          "effectiveTargetBetaDeg": 15.2,
+          "fitBetaAfter": 16.575991238124516,
+          "fitBetaRawAfter": 16.575991238124516,
+          "changedVertices": 128,
+          "isOriginal": false,
+          "clampedTarget": false,
+          "clampedByDeltaH": false,
+          "maxDeltaH": 209.89,
+          "volumeDeltaM3": 0,
+          "fsFailRatioBeforePct": 0.1742683732948741,
+          "fsFailRatioAfterPct": 0.19831730769230768,
+          "minFsAfter": 0.9681540259639444,
+          "fsFailRatioDeltaPct": 0.024,
+          "pointSlopeDegAfter": 12.18,
+          "outsideMaxDisplacementMeters": 0,
+          "textureMode": "riskMap",
+          "autoSwitchedMode": true,
+          "uTextureMode": 2,
+          "meshUnchangedRef": true,
+          "requestedTargetBeta": 15.192
+        },
+        {
+          "panelBeta": 25.2,
+          "origBetaDeg": 25.192291332703483,
+          "targetBetaDeg": 25.192291332703483,
+          "effectiveTargetBetaDeg": 25.192291332703483,
+          "fitBetaAfter": 25.19229133270349,
+          "fitBetaRawAfter": 25.19229133270349,
+          "changedVertices": 0,
+          "isOriginal": true,
+          "clampedTarget": false,
+          "clampedByDeltaH": false,
+          "maxDeltaH": 0,
+          "volumeDeltaM3": 0,
+          "fsFailRatioBeforePct": 0.1742683732948741,
+          "fsFailRatioAfterPct": 0.1742683732948741,
+          "minFsAfter": 0.9695681032650475,
+          "fsFailRatioDeltaPct": 0,
+          "pointSlopeDegAfter": 22.52,
+          "outsideMaxDisplacementMeters": 0,
+          "textureMode": "satelliteFs",
+          "autoSwitchedMode": false,
+          "uTextureMode": 3,
+          "meshUnchangedRef": true,
+          "requestedTargetBeta": 25.192
+        },
+        {
+          "panelBeta": 35.2,
+          "origBetaDeg": 25.192291332703483,
+          "targetBetaDeg": 35.2,
+          "effectiveTargetBetaDeg": 35.2,
+          "fitBetaAfter": 34.00811294301396,
+          "fitBetaRawAfter": 34.00811294301396,
+          "changedVertices": 128,
+          "isOriginal": false,
+          "clampedTarget": false,
+          "clampedByDeltaH": false,
+          "maxDeltaH": 248.26,
+          "volumeDeltaM3": 0,
+          "fsFailRatioBeforePct": 0.1742683732948741,
+          "fsFailRatioAfterPct": 0.26443896868802214,
+          "minFsAfter": 0.9682254171344105,
+          "fsFailRatioDeltaPct": 0.09,
+          "pointSlopeDegAfter": 33.01,
+          "outsideMaxDisplacementMeters": 0,
+          "textureMode": "riskMap",
+          "autoSwitchedMode": true,
+          "uTextureMode": 2,
+          "meshUnchangedRef": true,
+          "requestedTargetBeta": 35.192
+        }
+      ],
+      "kSweep": [
+        {
+          "k": 0,
+          "fsFailRatioBeforePct": 0.3966107806021273,
+          "fsFailRatioAfterPct": 0.5649377967425927,
+          "minFsBefore": 0.8302326816024144,
+          "minFsAfter": 0.8302327084020138
+        },
+        {
+          "k": 0.01,
+          "fsFailRatioBeforePct": 0.1742683732948741,
+          "fsFailRatioAfterPct": 0.26443896868802214,
+          "minFsBefore": 0.9695681032650475,
+          "minFsAfter": 0.9682254171344105
+        },
+        {
+          "k": 0.02,
+          "fsFailRatioBeforePct": 0,
+          "fsFailRatioAfterPct": 0,
+          "minFsBefore": 1.1034311943482222,
+          "minFsAfter": 1.1034311943297221
+        }
+      ],
+      "restore": {
+        "buttonWasEnabledDuringDeform": true,
+        "buttonDisabledAfterRestore": true,
+        "maxVertexDiffVsBaseline": 0,
+        "panelBetaAfterRestore": 25.2,
+        "textureModeAfterRestore": "satelliteFs",
+        "uTextureModeAfterRestore": 3,
+        "fsFailRatioAfterRestorePct": 0.1742683732948741
+      }
+    },
+    "fuji": {
+      "name": "富士山",
+      "centerUV": {
+        "u": 0.390625,
+        "v": 0.5234375
+      },
+      "before": {
+        "fsFailRatioPct": 0,
+        "fsMin": 1.05770739255954,
+        "meanFs": 1.969365605623845,
+        "panelBeta": 25,
+        "patchFitBetaRaw": 25.00309163363841,
+        "textureMode": "satelliteFs",
+        "uTextureMode": 3,
+        "satelliteZoom": 12,
+        "demSource": "terrarium",
+        "demResolution": 48,
+        "baselineVertexCount": 16641
+      },
+      "origBeta": 25.00309163363841,
+      "targets": [
+        {
+          "panelBeta": 15,
+          "origBetaDeg": 25.00309163363841,
+          "targetBetaDeg": 15,
+          "effectiveTargetBetaDeg": 15,
+          "fitBetaAfter": 17.189292113433638,
+          "fitBetaRawAfter": 17.189292113433638,
+          "changedVertices": 128,
+          "isOriginal": false,
+          "clampedTarget": false,
+          "clampedByDeltaH": false,
+          "maxDeltaH": 207.47,
+          "volumeDeltaM3": 0,
+          "fsFailRatioBeforePct": 0,
+          "fsFailRatioAfterPct": 0.08412955952166336,
+          "minFsAfter": 0.9720929761635883,
+          "fsFailRatioDeltaPct": 0.084,
+          "pointSlopeDegAfter": 14.99,
+          "outsideMaxDisplacementMeters": 0,
+          "textureMode": "riskMap",
+          "autoSwitchedMode": true,
+          "uTextureMode": 2,
+          "meshUnchangedRef": true,
+          "requestedTargetBeta": 15.003
+        },
+        {
+          "panelBeta": 25,
+          "origBetaDeg": 25.00309163363841,
+          "targetBetaDeg": 25.00309163363841,
+          "effectiveTargetBetaDeg": 25.00309163363841,
+          "fitBetaAfter": 25.00309163363841,
+          "fitBetaRawAfter": 25.00309163363841,
+          "changedVertices": 0,
+          "isOriginal": true,
+          "clampedTarget": false,
+          "clampedByDeltaH": false,
+          "maxDeltaH": 0,
+          "volumeDeltaM3": 0,
+          "fsFailRatioBeforePct": 0,
+          "fsFailRatioAfterPct": 0,
+          "minFsAfter": 1.05770739255954,
+          "fsFailRatioDeltaPct": 0,
+          "pointSlopeDegAfter": 24.99,
+          "outsideMaxDisplacementMeters": 0,
+          "textureMode": "satelliteFs",
+          "autoSwitchedMode": false,
+          "uTextureMode": 3,
+          "meshUnchangedRef": true,
+          "requestedTargetBeta": 25.003
+        },
+        {
+          "panelBeta": 35,
+          "origBetaDeg": 25.00309163363841,
+          "targetBetaDeg": 35,
+          "effectiveTargetBetaDeg": 35,
+          "fitBetaAfter": 33.08111017323886,
+          "fitBetaRawAfter": 33.08111017323886,
+          "changedVertices": 128,
+          "isOriginal": false,
+          "clampedTarget": false,
+          "clampedByDeltaH": false,
+          "maxDeltaH": 244.49,
+          "volumeDeltaM3": 0,
+          "fsFailRatioBeforePct": 0,
+          "fsFailRatioAfterPct": 0,
+          "minFsAfter": 1.0577073321074297,
+          "fsFailRatioDeltaPct": 0,
+          "pointSlopeDegAfter": 34.99,
+          "outsideMaxDisplacementMeters": 0,
+          "textureMode": "riskMap",
+          "autoSwitchedMode": true,
+          "uTextureMode": 2,
+          "meshUnchangedRef": true,
+          "requestedTargetBeta": 35.003
+        }
+      ],
+      "kSweep": [
+        {
+          "k": 0,
+          "fsFailRatioBeforePct": 0,
+          "fsFailRatioAfterPct": 0,
+          "minFsBefore": 1.0092969070040672,
+          "minFsAfter": 1.0092968258845618
+        },
+        {
+          "k": 0.01,
+          "fsFailRatioBeforePct": 0,
+          "fsFailRatioAfterPct": 0,
+          "minFsBefore": 1.05770739255954,
+          "minFsAfter": 1.0577073321074297
+        },
+        {
+          "k": 0.02,
+          "fsFailRatioBeforePct": 0,
+          "fsFailRatioAfterPct": 0,
+          "minFsBefore": 1.1174905197529297,
+          "minFsAfter": 1.1174904904560101
+        }
+      ],
+      "restore": {
+        "buttonWasEnabledDuringDeform": true,
+        "buttonDisabledAfterRestore": true,
+        "maxVertexDiffVsBaseline": 0,
+        "panelBetaAfterRestore": 25,
+        "textureModeAfterRestore": "satelliteFs",
+        "uTextureModeAfterRestore": 3,
+        "fsFailRatioAfterRestorePct": 0
+      }
+    }
+  },
+  "displayModeChecks": {
+    "before": {
+      "mode": "satelliteFs",
+      "uniform": 3,
+      "meshUuid": "48E00B30-8389-4DA6-BA13-8A0090707D8C"
+    },
+    "duringDeform": {
+      "mode": "riskMap",
+      "uniform": 2,
+      "meshUuid": "48E00B30-8389-4DA6-BA13-8A0090707D8C",
+      "autoSwitched": true,
+      "overlayGroupHidden": true
+    },
+    "afterRestore": {
+      "mode": "satelliteFs",
+      "uniform": 3,
+      "meshUuid": "48E00B30-8389-4DA6-BA13-8A0090707D8C"
+    },
+    "meshNotRebuilt": true
+  },
+  "aiCommandChecks": {
+    "withSelectedPatch": {
+      "cmdBeta": 31,
+      "beforeBeta": 26,
+      "afterBeta": 31,
+      "meshChangedVertices": 128,
+      "deformState": {
+        "deformed": true,
+        "autoSwitchedMode": true,
+        "savedTextureMode": "satelliteFs",
+        "textureMode": "riskMap",
+        "origBetaDeg": 25.9839147694795,
+        "panelBeta": 31,
+        "fitBetaRawCurrent": 30.384869774185784,
+        "lastResult": {
+          "isOriginal": false,
+          "targetBetaDeg": 31,
+          "effectiveTargetBetaDeg": 31,
+          "fitBetaBefore": 25.983914769479497,
+          "fitBetaAfter": 30.384870884878417,
+          "fitBetaRawAfter": 30.384870884878417,
+          "changedVertices": 128,
+          "maxDeltaH": 120.62741088867188,
+          "maxDeltaCap": 877.8695627848308,
+          "clampedTarget": false,
+          "clampedByDeltaH": false,
+          "volumeDeltaM3": 0
+        }
+      }
+    },
+    "withoutSelectedPatch": {
+      "selectedBefore": false,
+      "cmdBeta": 31,
+      "beforeBeta": 26,
+      "afterBeta": 31,
+      "meshChangedVertices": 0
+    }
+  },
+  "consoleErrors": [],
+  "finalTextureMode": {
+    "value": "satelliteFs",
+    "uniform": 3
+  }
+}

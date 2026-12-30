@@ -323,6 +323,16 @@ async function generate3DTerrain() {
     window.terrainMesh.material.wireframe = document.getElementById('showWireframe').checked;
     window.scene3d.add(window.terrainMesh);
 
+    // 阶段 5B：基线快照（局部坡体形变始终从该快照计算，地形重建时刷新；不修改 fetchedElevationGrid）
+    window.terrainBaseline = {
+        positions: new Float32Array(positions),
+        slopeDeg: new Float32Array(slopeDeg),
+        normals: new Float32Array(normals),
+        minH: minHeight, maxH: maxHeight,
+        gridSize: effGridSize, size, spans: groundSpans, exaggeration,
+        geoKey
+    };
+
     buildTerrainSidesAndBottom(positions, effGridSize, size, minHeight * exaggeration, maxHeight * exaggeration);
     renderContourLabels(minHeight, maxHeight, spacing, exaggeration);
 

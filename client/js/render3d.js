@@ -794,5 +794,11 @@ window.toggleWireframe = toggleWireframe;
 window.toggleAutoSpacing = toggleAutoSpacing;
 window.toggleLabels = toggleLabels;
 window.buildTerrainSidesAndBottom = buildTerrainSidesAndBottom;
+// 5B：局部坡体形变/恢复后按当前顶点坐标重绘侧壁与底板（清空原侧壁子网格并释放资源，避免外边缘露缝或重影）
+window.updateTerrainSides = function (positions, gridSize, size, minH, maxH) {
+    if (!window.terrainSidesGroup) return;
+    disposeGroup(window.terrainSidesGroup);
+    buildTerrainSidesAndBottom(positions, gridSize, size, minH, maxH);
+};
 window.renderContourLabels = renderContourLabels;
 window.updateContourSpacing = updateContourSpacing;

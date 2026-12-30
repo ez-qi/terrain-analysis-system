@@ -15,7 +15,7 @@
 | 4 | FS 标定收尾（厚度耦合 k / >55° 基岩掩膜 / FS<1 占比） | ✅ 已合并（`fabd18a` → `760b467`；归档 `docs/screenshots/fs-calibration/`） |
 | 10 | 大模型接入（**已落地：腾讯云 TokenHub 混元 `hy4-flash` 主 + DeepSeek 兜底**） | ✅ 已合并（`70ffd60` → `760b467`；server 单测 20/20，实测 `provider=hunyuan`） |
 | 5A | 坡体点选 + AB 剖面 + 代表坡角（只读，合并原 A′/D） | ✅ 已合并（`fc112ec` → `caf9006`；含 FS 曲线量程、坡面 β 联动、读数口径与答辩素材） |
-| 5B | 局部坡体形变（拖坡角→该山体真变形，含 LLM 指令联动） | ⬜ 待办（`feat/patch-deform`） |
+| 5B | 局部坡体形变（拖坡角→该山体真变形，含 LLM 指令联动；验收修订：滑杆按原始 β 自适应量程 ±15°、形变下限 min(orig,2°)） | ✅ 已实现并提交（`feat/patch-deform`，待合并 main；单测 53/53，实测归档 `docs/screenshots/patch-deform/`） |
 | 5C | 雨粒子落到坡面（原 B，读当前 mesh 高度） | ⬜ 待办（`feat/rain-on-slope`） |
 | 6 | 三维植被小树（新增，用户想法②；形变后重贴地） | ⬜ 待办（`feat/veg-instancing`） |
 | 7 | 失稳后 FS 曲线冻结（原阶段 6 顺延） | ⬜ 待办（`fix/fs-freeze-after-failure`） |
