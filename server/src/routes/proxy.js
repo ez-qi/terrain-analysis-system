@@ -1,12 +1,12 @@
 import { Router } from 'express';
-import { config } from '../config/index.js';
+import { chatJson } from '../services/llmService.js';
 
 const router = Router();
 
 /**
  * POST /api/proxy/ai
- * 代理 DeepSeek 地名解析和生态分析请求
- * Body: { prompt: string, type?: "geo" | "eco" }
+ * 代理大模型请求（默认腾讯云 TokenHub 混元，DeepSeek 可选兜底）
+ * Body: { prompt: string, type?: "geo" | "eco" | "command" | "explain" }
  *   type="geo" (默认): 地名→经纬度解析
  *   type="eco"       : 生态灾害分析
  *   type="command"   : 自然语言指令 → 结构化模拟参数
@@ -49,31 +49,11 @@ router.post('/ai', async (req, res, next) => {
 只输出 JSON：{"reply":"讲解文字"}`
     };
 
-    const response = await fetch('https://api.deepseek.com/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${config.deepseekKey}`
-      },
-      body: JSON.stringify({
-        model: 'deepseek-chat',
-        messages: [
-          { role: 'system', content: systemPrompts[type] || systemPrompts.geo },
-          { role: 'user', content: prompt }
-        ],
-        response_format: { type: 'json_object' }
-      })
+    const { data: parsed, provider, model } = await chatJson({
+      system: systemPrompts[type] || systemPrompts.geo,
+      user: prompt,
     });
-
-    if (!response.ok) {
-      const errorText = await response.text().catch(() => '');
-      throw new Error(`DeepSeek API 错误 (${response.status}): ${errorText}`);
-    }
-
-    const result = await response.json();
-    const jsonText = result.choices?.[0]?.message?.content || '';
-    const cleanText = jsonText.replace(/```json/g, '').replace(/```/g, '').trim();
-    const parsed = JSON.parse(cleanText);
+    console.log(`[proxy/ai] type=${type} provider=${provider} model=${model}`);
     res.json(parsed);
   } catch (err) {
     next(err);
