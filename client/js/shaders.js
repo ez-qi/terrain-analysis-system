@@ -46,6 +46,10 @@ uniform float uGammaZ;        // 演示模型：容重×土层厚 (kPa)
 uniform float uWaterRatio;    // 演示模型：γw/γ
 uniform float uExaggeration;  // 垂直夸张系数（坡角校正）
 uniform float uFsOverlayAlpha; // 卫星+FS叠加浓度 0~1
+uniform float uBetaRef;        // 场景标定坡角 β_ref（32/38/24，非面板当前坡角）
+uniform float uThicknessK;     // 土层厚度-坡度耦合系数 k（可调 0 / 0.01 / 0.02）
+uniform float uBedrockMask;    // >uBedrockSlope 基岩灰掩膜开关（1 开 / 0 关）
+uniform float uBedrockSlope;   // 基岩坡度阈值（默认 55°）
 
 void main() {
     vec3 baseColor;
@@ -61,16 +65,23 @@ void main() {
     float betaRad = clamp(vSlopeDeg, 0.5, 89.0) * 0.01745329252;
     float cosB = cos(betaRad);
     float sinB = sin(betaRad);
-    float poreU = uSaturation * uWaterRatio * uGammaZ * cosB * cosB;
-    float fs = (uSoilC + (uGammaZ * cosB * cosB - poreU) * uTanPhi)
-             / max(uGammaZ * sinB * cosB, 0.001);
+    // 土层厚度-坡度耦合：陡坡残积土薄、缓坡/坡脚厚；β_ref 取场景标定坡角（uniform 传入）
+    // u（孔压）随 γz_eff 同步缩放；k=0 时 f=1 完全退化为原模型
+    float thicknessF = clamp(1.0 - uThicknessK * (vSlopeDeg - uBetaRef), 0.4, 1.25);
+    float gammaZEff = uGammaZ * thicknessF;
+    float poreU = uSaturation * uWaterRatio * gammaZEff * cosB * cosB;
+    float fs = (uSoilC + (gammaZEff * cosB * cosB - poreU) * uTanPhi)
+             / max(gammaZEff * sinB * cosB, 0.001);
     fs = clamp(fs, 0.4, 2.0);
-    // FS 设色：>=1.3 安全绿 → 1.1 黄 → 1.0 橙 → <0.9 红
+    // FS 设色：>=1.3 安全绿 → 1.1 黄 → 1.0 橙 → <0.9 红（1.0 失稳阈值与色带均不改）
     vec3 safeColor = vec3(0.1, 0.7, 0.2);
     vec3 warnColor = vec3(0.9, 0.8, 0.1);
     vec3 dangerColor = vec3(0.9, 0.1, 0.1);
     vec3 riskColor = mix(dangerColor, warnColor, smoothstep(0.9, 1.1, fs));
     riskColor = mix(riskColor, safeColor, smoothstep(1.1, 1.3, fs));
+    // 极陡基岩壁（>55°）不属于土质边坡，可开关灰色掩膜
+    bool isBedrock = uBedrockMask > 0.5 && vSlopeDeg > uBedrockSlope;
+    vec3 bedrockColor = vec3(0.48, 0.49, 0.52);
 
     vec2 satUv = clamp(vUv * uSatUvScale + uSatUvOffset, 0.001, 0.999);
     if (uTextureMode > 2.5) {
@@ -79,10 +90,12 @@ void main() {
         vec3 satColor = texture2D(uSatelliteTex, satUv).rgb;
         float overlay = mix(0.78, 0.12, smoothstep(0.9, 1.35, fs)) * uFsOverlayAlpha;
         baseColor = mix(satColor, riskColor, overlay);
+        if (isBedrock) baseColor = mix(vec3(0.48, 0.49, 0.52), satColor, 0.28);
     } else if (uTextureMode > 1.5) {
         // 模式3：安全系数 FS 风险图（滑坡演示模型）
         float gray = dot(vec3(0.38, 0.31, 0.21), vec3(0.333));
         baseColor = mix(vec3(gray), riskColor, 0.85);
+        if (isBedrock) baseColor = bedrockColor;
 
     } else if (uTextureMode > 0.5) {
         baseColor = texture2D(uSatelliteTex, satUv).rgb;

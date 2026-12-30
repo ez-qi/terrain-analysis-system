@@ -1,0 +1,34 @@
+{
+  "decouple": {
+    "panelBetaText": "45",
+    "uBetaRef": 32
+  },
+  "bedrockInit": {
+    "meshSize": "1600",
+    "maskOn": {
+      "bedrockCount": 254,
+      "failRatioPct": 9.434,
+      "minFs": 0.968
+    },
+    "maskOff": {
+      "bedrockCount": 0,
+      "failRatioPct": 10.408,
+      "minFs": 0.968
+    }
+  },
+  "bedrockRain22": {
+    "maskOn": {
+      "bedrockCount": 254,
+      "failRatioPct": 61.207,
+      "failCount": 10030,
+      "minFs": 0.777
+    },
+    "maskOff": {
+      "bedrockCount": 0,
+      "failRatioPct": 61.775,
+      "failCount": 10280,
+      "minFs": 0.777
+    }
+  },
+  "errs": []
+}

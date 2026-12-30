@@ -2,8 +2,9 @@
 // 与 3D 地形共用同一模型：饱和度与土参数经 shader uniforms 传入，
 // 地形每个像素按自身坡角计算 FS 上色（shaders.js 模式3）。
 import { SCENARIOS, simulateSlope } from './slopeModel.js';
+import { computeFsStats, getScenarioBetaRef, BEDROCK_SLOPE_DEG } from './fsField.js';
 
-const S = { scen: 'residual', beta: 32, rainRate: 25, dur: 24, veg: 60, drainage: false, overlay: 100 };
+const S = { scen: 'residual', beta: 32, rainRate: 25, dur: 24, veg: 60, drainage: false, overlay: 100, thicknessK: 0.01, bedrockMask: true };
 let tNow = 0, playing = false, lastTs = null, series = [], failT = null;
 const $ = id => document.getElementById(id);
 
@@ -28,7 +29,55 @@ window.applyDemoUniforms = function () {
     const exEl = document.getElementById('exaggeration');
     set('uExaggeration', exEl ? parseFloat(exEl.value) || 1.5 : 1.5);
     set('uFsOverlayAlpha', S.overlay / 100);
+    // 土层厚度耦合与基岩掩膜：β_ref 固定取场景标定坡角 p.beta（32/38/24），不随面板 S.beta 滑杆改变
+    set('uBetaRef', getScenarioBetaRef(S.scen));
+    set('uThicknessK', S.thicknessK);
+    set('uBedrockMask', S.bedrockMask ? 1.0 : 0.0);
+    set('uBedrockSlope', BEDROCK_SLOPE_DEG);
+    updateFsStatsReadout();
 };
+
+// 当前 FS 计算参数（与 shader uniforms 完全一致，供按顶点统计与实测核验共用）
+function currentFsParams() {
+    const p = SCENARIOS[S.scen], c = cur();
+    return {
+        soilC: p.c + (S.veg / 100) * p.root,
+        tanPhi: Math.tan(p.phi * Math.PI / 180),
+        gammaZ: p.gamma * p.z,
+        waterRatio: 9.81 / p.gamma,
+        saturation: c ? c.m : 0.15,
+        betaRef: getScenarioBetaRef(S.scen),
+        thicknessK: S.thicknessK,
+        bedrockMask: S.bedrockMask,
+        bedrockSlopeDeg: BEDROCK_SLOPE_DEG
+    };
+}
+
+function updateFsStatsReadout() {
+    const mesh = window.terrainMesh;
+    const arr = mesh?.geometry?.attributes?.aSlopeDeg?.array;
+    const ratioEl = $('fsFailRatio'), subEl = $('fsStatsSub');
+    if (!arr || arr.length === 0) {
+        if (ratioEl) ratioEl.textContent = '—';
+        if (subEl) subEl.textContent = '地形尚未生成';
+        return null;
+    }
+    const params = currentFsParams();
+    const stats = computeFsStats(arr, params);
+    // 同步给浏览器端实测/实验脚本读取（数字与 shader 同色同阈值）
+    window.lastFsStats = { ...stats, scen: S.scen, tNow: +tNow.toFixed(2), panelBeta: S.beta, saturation: params.saturation };
+    if (ratioEl) {
+        ratioEl.textContent = stats.failRatioPct.toFixed(2) + '%';
+        ratioEl.style.color = stats.failRatioPct > 5 ? '#f87171' : (stats.failRatioPct >= 1 ? '#fbbf24' : '#4ade80');
+    }
+    if (subEl) {
+        subEl.textContent = `按顶点统计：失稳 ${stats.failCount.toLocaleString()} / 参与FS ${stats.soilCount.toLocaleString()} 顶点`
+            + (S.bedrockMask ? `（>55°基岩掩膜 ${stats.bedrockCount.toLocaleString()}）` : '')
+            + ` · βref=${params.betaRef}° · 最低FS ${stats.minFs.toFixed(2)}`;
+    }
+    return window.lastFsStats;
+}
+window.getFsStats = () => updateFsStatsReadout();
 
 function drawSection() {
     const cv = $('demoSection'); if (!cv) return;
@@ -126,6 +175,8 @@ function render() {
     $('demoDurVal').textContent = S.dur;
     $('demoVegVal').textContent = S.veg;
     const ov = $('demoOverlayVal'); if (ov) ov.textContent = S.overlay;
+    const kSel = $('fsThicknessK'); if (kSel && kSel.value !== String(S.thicknessK)) kSel.value = String(S.thicknessK);
+    const bmEl = $('fsBedrockMask'); if (bmEl && bmEl.checked !== S.bedrockMask) bmEl.checked = S.bedrockMask;
     $('demoDesc').textContent = p.desc + '（土层 ' + p.z + 'm，c′=' + p.c + ' kPa，φ′=' + p.phi + '°，入渗上限 ' + p.Ks + ' mm/h）';
     document.querySelectorAll('#demoScen button').forEach(b => {
         const on = b.dataset.k === S.scen;
@@ -157,6 +208,17 @@ window.initDemoPanel = function () {
     [['demoBeta', 'beta'], ['demoRainRate', 'rainRate'], ['demoDur', 'dur'], ['demoVeg', 'veg'], ['demoOverlay', 'overlay']]
         .forEach(([id, key]) => $(id).addEventListener('input', e => { S[key] = +e.target.value; update(); }));
     $('demoDrainage').addEventListener('change', e => { S.drainage = e.target.checked; update(); });
+    const kSel = $('fsThicknessK');
+    if (kSel) kSel.addEventListener('change', e => { S.thicknessK = +e.target.value; render(); });
+    const bmEl = $('fsBedrockMask');
+    if (bmEl) bmEl.addEventListener('change', e => { S.bedrockMask = e.target.checked; render(); });
+    // 供实验脚本/演示控制三档耦合系数与掩膜开关，不重置降雨时刻 tNow
+    window.setFsCalibration = ({ thicknessK, bedrockMask } = {}) => {
+        if (Number.isFinite(thicknessK)) S.thicknessK = thicknessK;
+        if (typeof bedrockMask === 'boolean') S.bedrockMask = bedrockMask;
+        render();
+        return window.lastFsStats;
+    };
     $('demoReset').onclick = () => { tNow = 0; playing = false; $('demoPlay').textContent = '▶ 播放 72 小时'; render(); };
     $('demoPlay').onclick = () => {
         if (tNow >= 72) tNow = 0;

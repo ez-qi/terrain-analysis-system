@@ -118,6 +118,32 @@
                             <label><span>风险色叠加浓度</span> <span><span id="demoOverlayVal">100</span>%</span></label>
                             <input type="range" id="demoOverlay" min="0" max="100" step="5" value="100">
                         </div>
+                        <div class="bg-slate-900 bg-opacity-40 p-2 rounded flex flex-col gap-1.5 text-[11px] text-slate-300">
+                            <div class="flex items-center justify-between">
+                                <span title="f = clamp(1 - k(β - βref), 0.4, 1.25)，模拟陡坡土层薄、缓坡土层厚">土层厚度耦合 k</span>
+                                <select id="fsThicknessK" class="bg-slate-800 text-white rounded px-1.5 py-0.5 border border-slate-700 text-[11px]">
+                                    <option value="0">0（关闭耦合）</option>
+                                    <option value="0.01" selected>0.01（默认）</option>
+                                    <option value="0.02">0.02</option>
+                                </select>
+                            </div>
+                            <label class="flex items-center gap-1.5 cursor-pointer">
+                                <input type="checkbox" id="fsBedrockMask" checked>
+                                <span>&gt;55° 基岩灰色掩膜（不参与 FS 统计）</span>
+                            </label>
+                            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pt-0.5 border-t border-slate-800">
+                                <span><i style="display:inline-block;width:8px;height:8px;background:#26b333;border-radius:2px;margin-right:3px"></i>≥1.3 安全</span>
+                                <span><i style="display:inline-block;width:8px;height:8px;background:#e6cc19;border-radius:2px;margin-right:3px"></i>1.1 黄</span>
+                                <span><i style="display:inline-block;width:8px;height:8px;background:#e67319;border-radius:2px;margin-right:3px"></i>1.0 橙</span>
+                                <span><i style="display:inline-block;width:8px;height:8px;background:#e61a1a;border-radius:2px;margin-right:3px"></i>&lt;0.9 红</span>
+                                <span><i style="display:inline-block;width:8px;height:8px;background:#7a7d85;border-radius:2px;margin-right:3px"></i>基岩</span>
+                            </div>
+                            <div class="flex items-center justify-between pt-1 border-t border-slate-800">
+                                <span>本区 FS&lt;1 面积占比</span>
+                                <b id="fsFailRatio" style="color:#4ade80">—</b>
+                            </div>
+                            <div id="fsStatsSub" class="text-[10px] text-slate-400 leading-snug">按顶点统计</div>
+                        </div>
                     </div>
 
                     <div class="border-t border-slate-800 pt-2 flex flex-col gap-2">
@@ -134,6 +160,7 @@
                     </div>
 
                     <div id="demoDesc" class="text-xs text-slate-400"></div>
+                    <div class="text-[11px] text-slate-400 leading-snug">读数口径：面板 FS 为代表坡面读数（随面板坡角滑杆变化）；3D 为逐像素分布（按各点真实坡角与场景标定坡角 βref 耦合计算），两者坡角口径不同，数值不逐一相等。</div>
                     <div class="text-[11px] text-slate-500">无限边坡模型教学演示，参数为典型量级；3D 地形按同一模型逐像素计算 FS 上色。</div>
                 </div>
             </div>
