@@ -13,6 +13,7 @@ import './demoPanel.js';
 import './llmPanel.js';
 import { selectionGroundSpans } from './terrainSlope.js';
 import { selectionSideMeters, candidateSatelliteZooms, computeSelectionUvWindow, isPlaceholderImageStats } from './satelliteAlign.js';
+import { createTerrainHeightSampler } from './terrainHeight.js';
 
 // 共享变量声明 — 通过 window.* 跨模块共享（不使用 let+window 双绑定）
 window.map2d = undefined;
@@ -322,6 +323,11 @@ async function generate3DTerrain() {
     window.terrainMesh = new THREE.Mesh(geometry, terrainMaterial);
     window.terrainMesh.material.wireframe = document.getElementById('showWireframe').checked;
     window.scene3d.add(window.terrainMesh);
+
+    // 阶段 5C：当前地表高度采样器（直接引用几何体实时 position 数组；5B 原地形变后自动生效）
+    // 供降雨粒子落地判定与后续阶段 6 植被小树贴地共用
+    window.terrainHeightSampler = createTerrainHeightSampler(positions, effGridSize, size);
+    window.terrainHeightAt = (x, z) => (window.terrainHeightSampler ? window.terrainHeightSampler.sample(x, z) : null);
 
     // 阶段 5B：基线快照（局部坡体形变始终从该快照计算，地形重建时刷新；不修改 fetchedElevationGrid）
     window.terrainBaseline = {

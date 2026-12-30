@@ -2,8 +2,11 @@
  // 降雨粒子系统与积水累积模拟模块
  // 创建日期: 2026-06-27 
  // 职责: 管理三维地形上的实时降雨粒子动画与水位动态累积
+ // 阶段 5C：粒子只落在地形范围内，碰到当前地表（含 5B 局部形变后的地表）即落地重生
  // ============================================================
- 
+
+import { RAIN_MAX_PARTICLES, rainIntensity, rainDropHeight, createRainField } from './rainField.js';
+
  window.window.rainSystemInstance = null;    // 全局降雨系统实例
  let rainTimer = null;             // 降雨计时器(秒)
  let rainAccumulation = 0;         // 累计降雨量(mm)
@@ -56,6 +59,8 @@
          this.particles = null;
          this.geometry = null;
          this.material = null;
+         this.field = null;          // 阶段 5C：rainField.js 纯逻辑粒子场（贴地/落地重生）
+         this.groundSampler = null;  // 当前地形高度采样器（实时读取 terrainMesh 顶点）
          this.count = 0;
          this.intensity = 0;
          this.terrainSize = 2400;
@@ -69,14 +74,18 @@
       * 初始化粒子系统
       * @param {THREE.Scene} scene - Three.js 场景
       * @param {number} terrainSize - 地形尺寸(米)
-      * @param {number} maxHeight - 地形最大高度(米)
+      * @param {number} maxHeight - 地形最大视觉高度（已含夸张系数）
+      * @param {object} [options] - { groundSampler }
       */
-     init(scene, terrainSize, maxHeight) {
+     init(scene, terrainSize, maxHeight, options = {}) {
          this.destroy();
          this.terrainSize = terrainSize || 2400;
          this.maxHeight = maxHeight || 1500;
          this.scene = scene;
          this.active = true;
+         this.groundSampler = options.groundSampler
+             ?? (typeof window !== 'undefined' ? window.terrainHeightSampler : null)
+             ?? null;
  
          // 创建粒子纹理（细长雨滴形状）
          const canvas = document.createElement('canvas');
@@ -108,86 +117,106 @@
          return this;
      }
  
+     /** 设置当前地表高度采样器（地形重建后由 setupRainParticles 调用） */
+     setGroundSampler(sampler) {
+         this.groundSampler = sampler || null;
+     }
+ 
+     /** 雨层厚度（世界单位）：贴着当地地表上方覆盖一层，随选区尺寸/高差缩放 */
+     _dropHeight() {
+         return rainDropHeight(this.terrainSize, this.maxHeight);
+     }
+ 
+     /** 粒子离地最小余量（世界单位），避免与地表 z-fighting */
+     _margin() {
+         return Math.max(1.5, this.terrainSize * 0.0004);
+     }
+ 
      /**
-      * 设置降雨强度并重建粒子
+      * 设置降雨强度并重建粒子（粒子数不变时复用现有粒子，避免暂停/恢复或重复调用时无谓重建）
       * @param {number} intensity - 强度值 0.0~1.0
       * @param {number} maxParticles - 最大粒子数
       */
      setIntensity(intensity, maxParticles) {
          if (!this.active) return;
-         this.intensity = Math.max(0, Math.min(1, intensity));
+         this.intensity = Math.max(0, Math.min(1, Number(intensity) || 0));
  
-         const baseCount = maxParticles || 25000;
-         this.count = Math.floor(baseCount * this.intensity);
-         if (this.count < 100) this.count = 0;
+         const baseCount = maxParticles || RAIN_MAX_PARTICLES;
+         let nextCount = Math.floor(baseCount * this.intensity);
+         if (nextCount < 100) nextCount = 0;
  
-         // 重新创建几何体
+         // 粒子数没变：保留现有粒子（贴地属性与位置继续有效）
+         if (nextCount === this.count && this.field && (nextCount === 0 || this.particles)) return;
+         this.count = nextCount;
+ 
          if (this.geometry) {
              this.geometry.dispose();
+             this.geometry = null;
          }
+         if (this.particles) {
+             if (this.scene) this.scene.remove(this.particles);
+             this.particles = null;
+         }
+         this.field = null;
+         this.positions = null;
+         this.velocities = null;
  
-         if (this.count === 0) {
-             this.geometry = new THREE.BufferGeometry();
-             this.geometry.setAttribute('position', new THREE.Float32BufferAttribute([], 3));
-             if (this.particles) {
-                 this.scene.remove(this.particles);
-                 this.particles = null;
-             }
-             return;
-         }
+         if (this.count === 0) return;
+ 
+         // 阶段 5C：粒子只在地形范围内生成，按当前地表高度（实时地形）布置在坡面上方，落地即重生
+         this.field = createRainField({
+             count: this.count,
+             size: this.terrainSize,
+             sampler: this.groundSampler,
+             dropHeight: this._dropHeight(),
+             margin: this._margin()
+         });
+         this.positions = this.field.positions;
+         this.velocities = this.field.velocities;
  
          this.geometry = new THREE.BufferGeometry();
-         this.positions = new Float32Array(this.count * 3);
-         this.velocities = new Float32Array(this.count);
- 
-         // 初始化粒子位置在雨区范围内
-         const halfSize = this.terrainSize * 0.6;
-         const heightRange = this.maxHeight * 1.5 + 200;
-         for (let i = 0; i < this.count; i++) {
-             this.positions[i * 3] = (Math.random() - 0.5) * halfSize * 2;
-             this.positions[i * 3 + 1] = Math.random() * heightRange + 50;
-             this.positions[i * 3 + 2] = (Math.random() - 0.5) * halfSize * 2;
-             this.velocities[i] = 80 + Math.random() * 120;
-         }
- 
-         this.geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
- 
-         if (this.particles) {
-             this.scene.remove(this.particles);
-         }
+         // 直接包装 field.positions（BufferAttribute 不复制数组），每帧原地更新同一块内存
+         this.geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
          this.particles = new THREE.Points(this.geometry, this.material);
          this.scene.add(this.particles);
      }
  
      /**
-      * 每帧更新粒子位置
+      * 每帧更新粒子位置：下落 + 风偏移，碰到当前地表或出界即在该处重生到雨层顶部
       * @param {number} deltaTime - 帧时间差(秒)
       * @param {number} speedMultiplier - 速度倍率
       */
      update(deltaTime, speedMultiplier) {
-         if (!this.active || !this.particles || this.count === 0) return;
+         if (!this.active || !this.field || !this.particles || this.count === 0) return;
+         this.field.step(deltaTime, speedMultiplier || 1, { x: 15 * this.intensity, z: 8 * this.intensity });
+         if (this.geometry?.attributes?.position) this.geometry.attributes.position.needsUpdate = true;
+     }
  
-         const speed = (speedMultiplier || 1) * deltaTime;
-         const halfSize = this.terrainSize * 0.6;
-         const heightRange = this.maxHeight * 1.5 + 200;
-         const windX = 15 * this.intensity;
-         const windZ = 8 * this.intensity;
+     /**
+      * 地表变化后（5B 局部形变/恢复）重新采样粒子脚下地面高度；地面抬高时把粒子抬到地表上方
+      * @returns {{lifted:number,respawned:number}|null}
+      */
+     refreshGround() {
+         if (!this.field) return null;
+         const res = this.field.refreshGround();
+         this.lastRefresh = { ...res, at: Date.now() };
+         if (this.geometry?.attributes?.position) this.geometry.attributes.position.needsUpdate = true;
+         return res;
+     }
  
-         const pos = this.geometry.attributes.position.array;
-         for (let i = 0; i < this.count; i++) {
-             pos[i * 3 + 1] -= this.velocities[i] * speed;
-             pos[i * 3] += windX * speed;
-             pos[i * 3 + 2] += windZ * speed;
- 
-             if (pos[i * 3 + 1] < -50 ||
-                 Math.abs(pos[i * 3]) > halfSize ||
-                 Math.abs(pos[i * 3 + 2]) > halfSize) {
-                 pos[i * 3] = (Math.random() - 0.5) * halfSize * 2;
-                 pos[i * 3 + 1] = Math.random() * heightRange + 50;
-                 pos[i * 3 + 2] = (Math.random() - 0.5) * halfSize * 2;
-             }
-         }
-         this.geometry.attributes.position.needsUpdate = true;
+     /** 贴地统计（用实时采样器逐粒子核对）：{count, groundRate, inBoundsRate, minClearance, avgClearance} */
+     getStats() {
+         if (!this.field) return { count: 0, checked: 0, groundRate: 1, inBoundsRate: 1, minClearance: null, avgClearance: null, samplerActive: !!this.groundSampler };
+         return {
+             ...this.field.stats(),
+             intensity: this.intensity,
+             dropHeight: this.field.dropHeight,
+             margin: this.field.margin,
+             maxGroundY: this.field.maxGroundY,
+             topY: this.field.topY,
+             respawnCount: this.field.respawnCount,
+             samplerActive: !!this.groundSampler
+         };
      }
  
      /**
@@ -215,6 +244,9 @@
              this.material.dispose();
              this.material = null;
          }
+         this.field = null;
+         this.positions = null;
+         this.velocities = null;
          this.active = false;
          this.count = 0;
      }
@@ -251,15 +283,17 @@
      const maxHeight = window.lastMaxHeight || 1500;
      const exaggeration = parseFloat(document.getElementById('exaggeration').value) || 1.5;
  
-     window.rainSystemInstance.init(window.scene3d, terrainSize, maxHeight * exaggeration + 200);
+     window.rainSystemInstance.init(window.scene3d, terrainSize, maxHeight * exaggeration + 200, {
+         groundSampler: window.terrainHeightSampler || null
+     });
 
-     // 无默认预设时使用 0 粒子数；用户点击预设后才设置强度
-     const preset = currentRainPreset ? RAIN_PRESETS[currentRainPreset] : null;
-     // 独立降雨菜单已移除，雨强改由演示面板 demoRainRate 提供
+     // 阶段 5C：雨强统一由演示面板 demoRainRate（mm/h）驱动，粒子数按 rainIntensity 分档；
+     // 未在播放（或雨强为 0）时不生成粒子，点击「播放 72 小时」后再创建
      const precipVal = parseFloat(document.getElementById('demoRainRate')?.value || 0);
-     const intensity = Math.min(1, precipVal / 200);
-     window.rainSystemInstance.setIntensity(intensity, preset ? preset.particles : 0);
-     window.rainSystemInstance.setOpacity(window.rainPlaying ? 1.0 : 0.0);
+     const demoPlaying = typeof window.isDemoRainPlaying === 'function' ? !!window.isDemoRainPlaying() : false;
+     const active = (window.rainPlaying || demoPlaying) && precipVal > 0;
+     window.rainSystemInstance.setIntensity(active ? rainIntensity(precipVal) : 0, RAIN_MAX_PARTICLES);
+     window.rainSystemInstance.setOpacity(active ? 1.0 : 0.0);
  }
  
  /**

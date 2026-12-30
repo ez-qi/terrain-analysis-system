@@ -3,7 +3,7 @@
 - **日期**: 2026-12-29（**2026-12-30 更新**；同日并入 **v3.1 修订补充**——免费大模型、安全收尾、对比模式、模型说明面板，见第 11 节）
 - **仓库**: `C:\Users\qi\Desktop\65sgq\65上官琦\terrain-analysis-system`
 - **依据**: `docs/superpowers/specs/2026-12-27-landslide-demo-design.md`、`docs/superpowers/specs/terrain-local-ai-modification-guide.md`
-- **当前代码状态**: `main` = `caf9006`（阶段 1–4、阶段 10 混元大模型、阶段 5A 坡体 AB 剖面均已合并）；「立即项」已完成（阶段 1 改前基线复测写入 `docs/screenshots/demo-polish/metrics/stage1-baseline.json`，旧 key 残留 `js/config.local.js`、`client/.env` 已删）。未完成任务的排序见第 5、9、11.6 节（**当前：阶段 5B 已实现并提交（`feat/patch-deform`），待合并 main；下一项：阶段 5C**）。
+- **当前代码状态**: `main` = `4283ef1`（阶段 1–4、阶段 10 混元大模型、阶段 5A/5B 坡体剖面与局部形变均已合并，5B 含验收修订 A+B 与 SCNet 接入）；「立即项」已完成（阶段 1 改前基线复测写入 `docs/screenshots/demo-polish/metrics/stage1-baseline.json`，旧 key 残留 `js/config.local.js`、`client/.env` 已删）。未完成任务的排序见第 5、9、11.6 节（**当前：阶段 5C 已实现待验收（`feat/rain-on-slope`）；下一项：阶段 6**）。
 
 ---
 
@@ -347,6 +347,8 @@
 
 ### 8.3 阶段 5C：降雨粒子落到坡面（原手册阶段 5 之 B，保留）
 
+> **状态（2026-12-30）**：🟡 已实现待验收（分支 `feat/rain-on-slope`）。实现采用新增 `client/js/terrainHeight.js`（按网格三角剖分对实时 `positions` 插值，每帧实时核对地表）+ `client/js/rainField.js`（纯逻辑粒子场：雨强→粒子数/雨层厚度、落地重生、形变后 `refreshGround`）；`rainSystem.js`/`demoPanel.js`/`main.js` 接线。单测 64/64，实测归档 `docs/screenshots/rain-on-slope/`（0/8/25/60 mm/h → 0/1600/5000/12000 粒子，贴地率 100%，统一全局雨层顶面 `topY = maxGroundY + margin + dropHeight`，5B 形变后刷新仍 100%）。
+
 - 现状 `client/js/rainSystem.js` 粒子在包围盒 `(±halfSize, 50~heightRange, ±halfSize)` 均匀随机，不认地表。
 - 方案：地形生成后保存可查询的高度网格（复用 5A/5B 的高度数组，按 `(u,v)` 双线性查询即可，不必每帧逐粒子插值，可在粒子重生时查一次）；**高度查询必须读当前 `terrainMesh` 的实时顶点高度（而非 baseline 快照）**，确保 5B 局部形变后粒子仍贴在变形后的坡面上（v3.1 §3.2）；粒子初始与着地重生时 `y = 地面高 + 余量`，`x/z` 限在地形范围内；粒子数/速度随 `S.rainRate` 分档（0/8/25/60 肉眼可分）。
 - 改动文件：`client/js/rainSystem.js`、`client/js/main.js`（传高度查询函数）、`client/js/demoPanel.js`（雨强联动已有 `setIntensity` 保留并校核）。
@@ -477,7 +479,7 @@
 | 等高线标注 | 改前（方框遮字/穿地闪烁）/改后（透明描边+遮挡淡出）截图 | `Desktop\65sgq\s8-label-*.png`，待归档 |
 | 阶段 5A 坡体剖面 | 三地选中点 `{elev, slopeDeg, aspect, fitBeta, p70, p90, profileLength}`、剖面 64 点高程 | 待采集 |
 | 阶段 5B 局部形变 | 三地 × 目标坡角(orig∓10°) × k 三档：`fitBetaAfter`、`changedVertices`、`volumeDeltaM3`、`FS<1` 占比改前/改后、圆外顶点最大位移（应为 0） | ✅ 已采集归档：`docs/screenshots/patch-deform/metrics/s5b-results.json`（5% 坡体半径，圆外位移均 0，还原顶点差 0，详见目录 README） |
-| 阶段 5C 雨粒子 | 雨强 0/8/25/60 的粒子数、贴地率（y≥地表 100%）、帧率 | 待采集 |
+| 阶段 5C 雨粒子 | 雨强 0/8/25/60 的粒子数、贴地率（y≥地表 100%）、帧率 | ✅ 已采集（`docs/screenshots/rain-on-slope/metrics/s5c-results.json`）：0/8/25/60 → 0/1600/5000/12000 粒子，贴地率 100%、范围率 100%，CPU 更新 0/0.087/0.513/1.102 ms/帧；5B 形变（5% 半径 22.27°→32.3°）后 groundRate 100%、恢复后 100% |
 | 阶段 6 植被小树 | veg 0/30/60/100 的 `actualCount`、`groundErrorMax`、`updateMs`、`drawCalls`、fps | 待采集 |
 | 阶段 7 失稳冻结 | failT、失稳后 `max|fs(t)−fs(failT)|`（应=0）、小雨场景雨停后 FS 回升值（应 >0） | 待采集 |
 | 阶段 9 浮动面板 | 3D 视口宽度占比（改前 ≈ `(W−380)/W`，改后 100%）、拖拽帧耗时、面板数 4、布局记忆命中 | 待采集 |
@@ -557,8 +559,8 @@
 | 1 | 阶段 4 FS 标定 | ✅ 已合并 | `feat/fs-calibration` | `760b467`，归档在 `docs/screenshots/fs-calibration/` |
 | 2 | 阶段 10 混元大模型 | ✅ 已合并 | `feat/hunyuan-llm` | `70ffd60`（合并 `760b467`）；原智谱方案备选 |
 | 3 | 阶段 5A 坡体剖面 | ✅ 已合并 | `feat/patch-profile` | `caf9006`；含 FS 曲线量程/坡面 β 联动/读数口径 |
-| 4 | 阶段 5B 局部形变 | ✅ 已提交（待合并） | `feat/patch-deform` | 含 LLM 指令联动、形变切 riskMap；滑杆按原始 β 自适应量程 ±15°、形变下限 min(orig,2°)；单测 53/53 |
-| 5 | 阶段 5C 雨粒子 | ⬜ | `feat/rain-on-slope` | 读当前 mesh 高度 |
+| 4 | 阶段 5B 局部形变 | ✅ 已合并 | `feat/patch-deform` | 合并 `4283ef1`；含 LLM 指令联动、形变切 riskMap；滑杆按原始 β 自适应量程 ±15°、形变下限 min(orig,2°)；单测 53/53 |
+| 5 | 阶段 5C 雨粒子 | 🟡 已实现待验收 | `feat/rain-on-slope` | 读当前 mesh 实时高度（`terrainHeight.js` + `rainField.js`）；四档雨强实测贴地率 100%、5B 形变后仍贴地；统一全局雨层顶面（不随山体海拔浮动）；单测 64/64，归档 `docs/screenshots/rain-on-slope/` |
 | 6 | 阶段 6 植被小树 | ⬜ | `feat/veg-instancing` | 形变后重贴地 |
 | 7 | 阶段 7 失稳冻结 | ⬜ | `fix/fs-freeze-after-failure` | 独立 |
 | 8 | 阶段 12 对比模式 | ⬜ | `feat/compare-mode` | **必须在 7 之后**；commandParser 链路要补 |

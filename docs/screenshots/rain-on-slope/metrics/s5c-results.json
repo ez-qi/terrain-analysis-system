@@ -1,0 +1,294 @@
+{
+  "phase": "5C-rain-on-slope",
+  "branch": "feat/rain-on-slope",
+  "gitCommit": "4283ef13703b2ac69807e00b61caaf2bc37f4d2e",
+  "gitDirty": true,
+  "date": "2026-12-30T15:32:16.009Z",
+  "params": {
+    "site": "泰山",
+    "lon": 117.1,
+    "lat": 36.25,
+    "meshSize": 5000,
+    "gridSize": 128,
+    "exaggeration": 1.5,
+    "rainRates": [
+      0,
+      8,
+      25,
+      60
+    ],
+    "maxParticles": 12000,
+    "demoDur": 72,
+    "defaultTextureMode": "satelliteFs",
+    "expectedCounts": {
+      "0": 0,
+      "8": 1600,
+      "25": 5000,
+      "60": 12000
+    }
+  },
+  "nodeVersion": "v22.23.2",
+  "browserVersion": "Chrome/159.0.8154.113",
+  "offlineOrFallback": false,
+  "demSource": "terrarium",
+  "demSources": {
+    "泰山": {
+      "source": "terrarium",
+      "resolution": 48,
+      "satelliteZoom": 12
+    }
+  },
+  "rainRates": {
+    "0": {
+      "rainRate": 0,
+      "count": 0,
+      "intensity": 0,
+      "opacity": 0,
+      "pointsInScene": false,
+      "stats": {
+        "count": 0,
+        "checked": 0,
+        "groundRate": 1,
+        "inBoundsRate": 1,
+        "minClearance": null,
+        "avgClearance": null,
+        "samplerActive": true
+      },
+      "sample100": {
+        "n": 0,
+        "groundRate": null,
+        "minClearance": null
+      },
+      "samplerActive": true,
+      "samplerIsLiveArray": true,
+      "bufferSharedWithField": false,
+      "cpuUpdateMsPerFrame": 0
+    },
+    "8": {
+      "rainRate": 8,
+      "count": 1600,
+      "intensity": 0.1333,
+      "opacity": 1,
+      "pointsInScene": true,
+      "stats": {
+        "count": 1600,
+        "checked": 1600,
+        "inBoundsRate": 1,
+        "groundRate": 1,
+        "minClearance": 241.221,
+        "avgClearance": 1689.647,
+        "intensity": 0.13333333333333333,
+        "dropHeight": 1400.0000000000002,
+        "margin": 2,
+        "maxGroundY": 2268.465576171875,
+        "topY": 3670.465576171875,
+        "respawnCount": 0,
+        "samplerActive": true
+      },
+      "sample100": {
+        "n": 100,
+        "groundRate": 1,
+        "minClearance": 305.973
+      },
+      "samplerActive": true,
+      "samplerIsLiveArray": true,
+      "bufferSharedWithField": true,
+      "cpuUpdateMsPerFrame": 0.088
+    },
+    "25": {
+      "rainRate": 25,
+      "count": 5000,
+      "intensity": 0.4167,
+      "opacity": 1,
+      "pointsInScene": true,
+      "stats": {
+        "count": 5000,
+        "checked": 5000,
+        "inBoundsRate": 1,
+        "groundRate": 1,
+        "minClearance": 151.227,
+        "avgClearance": 1696.651,
+        "intensity": 0.4166666666666667,
+        "dropHeight": 1400.0000000000002,
+        "margin": 2,
+        "maxGroundY": 2268.465576171875,
+        "topY": 3670.465576171875,
+        "respawnCount": 1,
+        "samplerActive": true
+      },
+      "sample100": {
+        "n": 100,
+        "groundRate": 1,
+        "minClearance": 397.47
+      },
+      "samplerActive": true,
+      "samplerIsLiveArray": true,
+      "bufferSharedWithField": true,
+      "cpuUpdateMsPerFrame": 0.428
+    },
+    "60": {
+      "rainRate": 60,
+      "count": 12000,
+      "intensity": 1,
+      "opacity": 1,
+      "pointsInScene": true,
+      "stats": {
+        "count": 12000,
+        "checked": 12000,
+        "inBoundsRate": 1,
+        "groundRate": 1,
+        "minClearance": 143.48,
+        "avgClearance": 1706.352,
+        "intensity": 1,
+        "dropHeight": 1400.0000000000002,
+        "margin": 2,
+        "maxGroundY": 2268.465576171875,
+        "topY": 3670.465576171875,
+        "respawnCount": 16,
+        "samplerActive": true
+      },
+      "sample100": {
+        "n": 100,
+        "groundRate": 1,
+        "minClearance": 273.212
+      },
+      "samplerActive": true,
+      "samplerIsLiveArray": true,
+      "bufferSharedWithField": true,
+      "cpuUpdateMsPerFrame": 0.775
+    }
+  },
+  "deformCheck": {
+    "patch": {
+      "u": 0.5625,
+      "v": 0.4921875,
+      "fitBetaRaw": 22.2704209124489,
+      "radiusPct": 5
+    },
+    "targetBeta": 32.27,
+    "origBetaDeg": 22.27,
+    "before": {
+      "rain": {
+        "count": 12000,
+        "stats": {
+          "count": 12000,
+          "checked": 12000,
+          "inBoundsRate": 1,
+          "groundRate": 1,
+          "minClearance": 146.354,
+          "avgClearance": 1686.198,
+          "intensity": 1,
+          "dropHeight": 1400.0000000000002,
+          "margin": 2,
+          "maxGroundY": 2268.465576171875,
+          "topY": 3670.465576171875,
+          "respawnCount": 9,
+          "samplerActive": true
+        },
+        "opacity": 1
+      },
+      "deform": {
+        "deformed": false,
+        "autoSwitchedMode": false,
+        "savedTextureMode": null,
+        "textureMode": "satelliteFs",
+        "origBetaDeg": 22.2704209124489,
+        "panelBeta": 22.3,
+        "fitBetaRawCurrent": 22.2704209124489,
+        "lastResult": null
+      },
+      "patchBetaBefore": 22.3
+    },
+    "after": {
+      "rain": {
+        "count": 12000,
+        "stats": {
+          "count": 12000,
+          "checked": 12000,
+          "inBoundsRate": 1,
+          "groundRate": 1,
+          "minClearance": 12.384,
+          "avgClearance": 1650.235,
+          "intensity": 1,
+          "dropHeight": 1400.0000000000002,
+          "margin": 2,
+          "maxGroundY": 2268.465576171875,
+          "topY": 3670.465576171875,
+          "respawnCount": 23,
+          "samplerActive": true
+        },
+        "opacity": 1,
+        "lastRefresh": {
+          "lifted": 2,
+          "respawned": 0,
+          "at": 1798644755042
+        }
+      },
+      "deform": {
+        "deformed": true,
+        "autoSwitchedMode": true,
+        "savedTextureMode": "satelliteFs",
+        "textureMode": "riskMap",
+        "origBetaDeg": 22.2704209124489,
+        "panelBeta": 32.3,
+        "fitBetaRawCurrent": 30.144424083047095,
+        "lastResult": {
+          "isOriginal": false,
+          "targetBetaDeg": 32.3,
+          "effectiveTargetBetaDeg": 32.3,
+          "fitBetaBefore": 22.27042091244892,
+          "fitBetaAfter": 30.144423603241524,
+          "fitBetaRawAfter": 30.144423603241524,
+          "changedVertices": 128,
+          "maxDeltaH": 232.08441162109375,
+          "maxDeltaCap": 347.42782338460285,
+          "clampedTarget": false,
+          "clampedByDeltaH": false,
+          "volumeDeltaM3": 0
+        }
+      },
+      "sample100": {
+        "n": 100,
+        "groundRate": 1
+      },
+      "samplerIsLiveArray": true
+    },
+    "restored": {
+      "rain": {
+        "count": 12000,
+        "stats": {
+          "count": 12000,
+          "checked": 12000,
+          "inBoundsRate": 1,
+          "groundRate": 1,
+          "minClearance": 78.498,
+          "avgClearance": 1618.855,
+          "intensity": 1,
+          "dropHeight": 1400.0000000000002,
+          "margin": 2,
+          "maxGroundY": 2268.465576171875,
+          "topY": 3670.465576171875,
+          "respawnCount": 39,
+          "samplerActive": true
+        },
+        "lastRefresh": {
+          "lifted": 0,
+          "respawned": 0,
+          "at": 1798644756919
+        }
+      },
+      "deform": {
+        "deformed": false,
+        "autoSwitchedMode": false,
+        "savedTextureMode": null,
+        "textureMode": "satelliteFs",
+        "origBetaDeg": 22.2704209124489,
+        "panelBeta": 22.3,
+        "fitBetaRawCurrent": 22.2704209124489,
+        "lastResult": null
+      },
+      "textureMode": "satelliteFs"
+    }
+  },
+  "consoleErrors": []
+}
