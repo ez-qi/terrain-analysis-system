@@ -86,6 +86,10 @@ function initThree() {
     window.controls3d.update();
 
     window.addEventListener('resize', onWindowResize);
+    // 区分单击选坡与拖拽旋转视角：位移超过 5px 视为拖拽，不触发坡体点选
+    window.renderer3d.domElement.addEventListener('pointerdown', (e) => {
+        pointerDownInfo = { x: e.clientX, y: e.clientY, ts: performance.now() };
+    });
 
     const data = new Uint8Array([200, 200, 200, 255, 200, 200, 200, 255, 200, 200, 200, 255, 200, 200, 200, 255]);
     window.satelliteTexture = new THREE.DataTexture(data, 2, 2, THREE.RGBAFormat);
@@ -103,6 +107,7 @@ function onWindowResize() {
 }
 
 let lastLabelVisibilityCheck = 0;
+let pointerDownInfo = null;
 
 // 按当前地形网格（高度数组）双线性采样任意 (x, z) 的视觉地表高度，用于标注视线遮挡判断
 function terrainVisualHeightAt(x, z) {
@@ -341,18 +346,150 @@ function generate3DTerrain() {
     });
 }
 
+// ==================== 阶段 5A：坡体点选圆环 + A—B 剖面线 + A/B 标注 ====================
+function disposePatchGroup() {
+    if (!window.patchHighlightGroup) return;
+    for (const child of [...window.patchHighlightGroup.children]) {
+        child.geometry?.dispose?.();
+        const mat = child.material;
+        if (Array.isArray(mat)) mat.forEach(m => { m.map?.dispose?.(); m.dispose(); });
+        else if (mat) { mat.map?.dispose?.(); mat.dispose(); }
+        window.patchHighlightGroup.remove(child);
+    }
+    window.scene3d?.remove(window.patchHighlightGroup);
+    window.patchHighlightGroup = null;
+}
+
+function clearPatchHighlight() {
+    disposePatchGroup();
+}
+
+function makePatchTextSprite(text, accentColor, sizeWorld) {
+    const cv = document.createElement('canvas');
+    cv.width = 128; cv.height = 128;
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.font = 'bold 88px "Segoe UI", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(4, 10, 20, 0.95)';
+    ctx.lineWidth = 14;
+    ctx.strokeText(text, 64, 68);
+    ctx.fillStyle = accentColor;
+    ctx.fillText(text, 64, 68);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(sizeWorld * 0.042, sizeWorld * 0.042, 1);
+    sp.renderOrder = 22;
+    return sp;
+}
+
+/**
+ * 在 3D 场景绘制选中坡体圆环、圆心点、贴合地表的 A—B 剖面折线与 A/B 端点标注。
+ * @param {{u:number, v:number, radiusWorld:number, profile:Array<{u:number,v:number}>}} opts
+ */
+function renderPatchHighlight({ u, v, radiusWorld, profile }) {
+    if (!window.scene3d || !window.terrainMesh || !THREE) return null;
+    disposePatchGroup();
+    const group = new THREE.Group();
+    group.name = 'patchHighlightGroup';
+    const size = parseFloat(document.getElementById('meshSize').value) || 5000;
+    const lift = Math.max(4, size * 0.0018); // 视觉单位抬升，避免与地形面共面闪烁
+
+    // 1. 选中圆环（圆半径 R 以世界平面单位计，钳在选区 [0,1] UV 内）
+    const ringPts = [];
+    for (let i = 0; i < 96; i++) {
+        const a = (i / 96) * Math.PI * 2;
+        const uu = Math.min(1, Math.max(0, u + Math.cos(a) * radiusWorld / size));
+        const vv = Math.min(1, Math.max(0, v + Math.sin(a) * radiusWorld / size));
+        const x = (uu - 0.5) * size, z = (vv - 0.5) * size;
+        const y = (terrainVisualHeightAt(x, z) ?? 0) + lift;
+        ringPts.push(new THREE.Vector3(x, y, z));
+    }
+    const ringCurve = new THREE.CatmullRomCurve3(ringPts, true, 'centripetal', 0.5);
+    const tubeR = Math.max(3.5, size * 0.0024); // 细管半径让圆环在远距离截图下清晰可见（WebGL 原生 lineWidth 恒为 1px）
+    const ringGeo = new THREE.TubeGeometry(ringCurve, 128, tubeR, 6, true);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.renderOrder = 20;
+    group.add(ring);
+
+    // 2. A—B 剖面细管（沿地形表面走，肉眼可直接比对剖面形状）
+    if (profile && profile.length >= 2) {
+        const abPts = profile.map(p => {
+            const x = (p.u - 0.5) * size, z = (p.v - 0.5) * size;
+            return new THREE.Vector3(x, (terrainVisualHeightAt(x, z) ?? 0) + lift * 1.6, z);
+        });
+        const abCurve = new THREE.CatmullRomCurve3(abPts, false, 'centripetal', 0.5);
+        const abGeo = new THREE.TubeGeometry(abCurve, 96, tubeR * 0.95, 6, false);
+        const abMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 1.0, depthTest: false, depthWrite: false });
+        const abLine = new THREE.Mesh(abGeo, abMat);
+        abLine.renderOrder = 21;
+        group.add(abLine);
+
+        const pa = profile[0], pb = profile[profile.length - 1];
+        for (const [label, p, color] of [['A', pa, '#38bdf8'], ['B', pb, '#facc15']]) {
+            const x = (p.u - 0.5) * size, z = (p.v - 0.5) * size;
+            const y = (terrainVisualHeightAt(x, z) ?? 0) + size * 0.022;
+            const sp = makePatchTextSprite(label, color, size);
+            sp.position.set(x, y, z);
+            group.add(sp);
+        }
+    }
+
+    // 3. 圆心标记点
+    const cx = (u - 0.5) * size, cz = (v - 0.5) * size;
+    const dotGeo = new THREE.SphereGeometry(Math.max(6, size * 0.007), 16, 16);
+    const dotMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, depthTest: false, depthWrite: false });
+    const dot = new THREE.Mesh(dotGeo, dotMat);
+    dot.position.set(cx, (terrainVisualHeightAt(cx, cz) ?? 0) + lift * 1.8, cz);
+    dot.renderOrder = 22;
+    group.add(dot);
+
+    window.scene3d.add(group);
+    window.patchHighlightGroup = group;
+    return group;
+}
+
+window.clearPatchHighlight = clearPatchHighlight;
+window.renderPatchHighlight = renderPatchHighlight;
+
 function onCanvasClick(event) {
     if (!window.terrainMesh || !window.renderer3d) return;
 
+    // 拖拽旋转视角松手产生的 click 不触发选坡（无 pointerdown 的合成 click 视为单击）
+    if (pointerDownInfo) {
+        const dt = performance.now() - pointerDownInfo.ts;
+        const moved = Math.hypot(event.clientX - pointerDownInfo.x, event.clientY - pointerDownInfo.y);
+        pointerDownInfo = null;
+        if (moved > 5 && dt < 2000) return;
+    }
+
     const rect = window.renderer3d.domElement.getBoundingClientRect();
+    if (!window.mouse) window.mouse = new THREE.Vector2();
+    if (!window.raycaster) window.raycaster = new THREE.Raycaster();
     window.mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     window.mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
 
     window.raycaster.setFromCamera(window.mouse, window.camera3d);
-    const intersects = window.raycaster.intersectObject(window.terrainMesh, true);
+    const intersects = window.raycaster.intersectObject(window.terrainMesh, false);
     if (intersects.length > 0) {
         const point = intersects[0].point;
-        document.getElementById('measureHeight').innerText = `${point.y.toFixed(1)} 米`;
+        const exag = parseFloat(document.getElementById('exaggeration')?.value) || 1.5;
+        const elevReal = point.y / exag;
+        const measureEl = document.getElementById('measureHeight');
+        if (measureEl) measureEl.innerText = `${elevReal.toFixed(1)} 米（海拔）`;
+
+        const size = parseFloat(document.getElementById('meshSize')?.value) || 5000;
+        const u = Math.min(1, Math.max(0, point.x / size + 0.5));
+        const v = Math.min(1, Math.max(0, point.z / size + 0.5));
+        window.lastPickedPoint = { x: point.x, y: point.y, z: point.z, u, v, elevReal };
+        window.selectPatchAtUV?.({ u, v, point: { x: point.x, y: point.y, z: point.z } });
     }
 }
 
