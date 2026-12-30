@@ -102,6 +102,60 @@ function onWindowResize() {
     window.renderer3d.setSize(container.clientWidth, container.clientHeight);
 }
 
+let lastLabelVisibilityCheck = 0;
+
+// 按当前地形网格（高度数组）双线性采样任意 (x, z) 的视觉地表高度，用于标注视线遮挡判断
+function terrainVisualHeightAt(x, z) {
+    const mesh = window.terrainMesh;
+    if (!mesh || !mesh.geometry) return null;
+    const pos = mesh.geometry.attributes.position.array;
+    const vertsPerSide = Math.round(Math.sqrt(pos.length / 3));
+    const segs = vertsPerSide - 1;
+    if (segs < 1) return null;
+    const size = parseFloat(document.getElementById('meshSize').value) || 2400;
+    const u = x / size + 0.5;
+    const v = z / size + 0.5;
+    if (u < 0 || u > 1 || v < 0 || v > 1) return null;
+    const fc = u * segs, fr = v * segs;
+    const c0 = Math.min(segs - 1, Math.floor(fc));
+    const r0 = Math.min(segs - 1, Math.floor(fr));
+    const tx = fc - c0, tz = fr - r0;
+    const hAt = (r, c) => pos[(r * vertsPerSide + c) * 3 + 1];
+    const h00 = hAt(r0, c0), h01 = hAt(r0, c0 + 1), h10 = hAt(r0 + 1, c0), h11 = hAt(r0 + 1, c0 + 1);
+    return (h00 * (1 - tx) + h01 * tx) * (1 - tz) + (h10 * (1 - tx) + h11 * tx) * tz;
+}
+
+// 从相机向标注锚点做视线采样：若中途进入地表以下，说明被山体遮挡，整块淡出（避免文字被裁半截）
+function updateContourLabelVisibility() {
+    if (!window.labelGroup || !window.camera3d || !window.terrainMesh) return;
+    const cam = window.camera3d.position;
+    for (const sprite of window.labelGroup.children) {
+        const p = sprite.position;
+        const dx = p.x - cam.x, dy = p.y - cam.y, dz = p.z - cam.z;
+        let occluded = false;
+        const samples = 14;
+        for (let s = 1; s <= samples; s++) {
+            const t = 0.08 + (s / samples) * 0.84;
+            const px = cam.x + dx * t, py = cam.y + dy * t, pz = cam.z + dz * t;
+            const th = terrainVisualHeightAt(px, pz);
+            if (th !== null && py < th - 3) { occluded = true; break; }
+        }
+        sprite.userData.targetVisible = !occluded;
+    }
+}
+
+// 标注透明度平滑过渡到目标值（避免经过山脊轮廓时突然闪断）
+function updateContourLabelFade() {
+    if (!window.labelGroup) return;
+    for (const sprite of window.labelGroup.children) {
+        const target = sprite.userData.targetVisible === false ? 0 : 1;
+        const cur = sprite.material.opacity;
+        const next = cur + (target - cur) * 0.25;
+        sprite.material.opacity = Math.abs(next - target) < 0.02 ? target : next;
+        sprite.visible = sprite.material.opacity > 0.02;
+    }
+}
+
 function animate() {
     requestAnimationFrame(animate);
     if (window.terrainMesh && window.terrainMesh.material && window.terrainMesh.material.uniforms && window.terrainMesh.material.uniforms.uTime) {
@@ -109,6 +163,12 @@ function animate() {
     }
     if (window.controls3d) window.controls3d.update();
     clampOrbitTarget();
+    const labelNow = performance.now();
+    if (labelNow - lastLabelVisibilityCheck > 80) {
+        lastLabelVisibilityCheck = labelNow;
+        updateContourLabelVisibility();
+    }
+    updateContourLabelFade();
     if (window.renderer3d) window.renderer3d.render(window.scene3d, window.camera3d);
 }
 
@@ -470,6 +530,9 @@ function buildTerrainSidesAndBottom(positions, gridSize, size, minH, maxH) {
     window.terrainSidesGroup.add(bottomMesh);
 }
 
+// 等高线标注底边离地表顶点至少抬升的米数（乘垂直夸张后生效），避免标注与地形相交
+const CONTOUR_LABEL_LIFT_METERS = 6;
+
 function renderContourLabels(minH, maxH, spacing, exaggeration) {
     if (!window.labelGroup) {
         window.labelGroup = new THREE.Group();
@@ -505,30 +568,49 @@ function renderContourLabels(minH, maxH, spacing, exaggeration) {
             }
 
             if (bestIdx !== -1 && minDiff < 40) {
+                // 透明底描边文字：不画深色矩形背景和边框，只保留带深色描边的高亮数值
                 const labelCanvas = document.createElement('canvas');
-                labelCanvas.width = 128;
-                labelCanvas.height = 64;
+                labelCanvas.width = 256;
+                labelCanvas.height = 128;
                 const ctx = labelCanvas.getContext('2d');
-                ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-                ctx.fillRect(0, 0, 128, 64);
-                ctx.strokeStyle = '#3b82f6';
-                ctx.lineWidth = 3;
-                ctx.strokeRect(0, 0, 128, 64);
-                ctx.fillStyle = '#10b981';
-                ctx.font = 'bold 24px monospace';
+                ctx.clearRect(0, 0, 256, 128);
+                const labelText = h.toFixed(0) + 'm';
+                ctx.font = 'bold 56px "Segoe UI", "Microsoft YaHei", Arial, sans-serif';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText(h.toFixed(0) + 'm', 64, 32);
+                ctx.lineJoin = 'round';
+                ctx.miterLimit = 2;
+                ctx.strokeStyle = 'rgba(4, 10, 20, 0.92)';
+                ctx.lineWidth = 10;
+                ctx.strokeText(labelText, 128, 66);
+                ctx.fillStyle = '#f0fdfa';
+                ctx.fillText(labelText, 128, 66);
 
                 const texture = new THREE.CanvasTexture(labelCanvas);
-                const spriteMat = new THREE.SpriteMaterial({ map: texture, depthTest: true });
+                texture.minFilter = THREE.LinearMipmapLinearFilter;
+                texture.magFilter = THREE.LinearFilter;
+                texture.generateMipmaps = true;
+                if (window.renderer3d && window.renderer3d.capabilities && window.renderer3d.capabilities.getMaxAnisotropy) {
+                    texture.anisotropy = Math.min(8, window.renderer3d.capabilities.getMaxAnisotropy());
+                }
+                // depthTest=false + depthWrite=false：标注始终完整绘制、不与地形做深度比较，从根源避免遮挡闪烁；
+                // 是否被山体挡住改由 updateContourLabelVisibility() 按视线采样整块淡出/淡入处理
+                const spriteMat = new THREE.SpriteMaterial({
+                    map: texture,
+                    transparent: true,
+                    depthTest: false,
+                    depthWrite: false
+                });
                 const sprite = new THREE.Sprite(spriteMat);
                 const sizeVal = parseFloat(document.getElementById('meshSize').value);
                 const scaleFactor = sizeVal / 2400;
-                sprite.scale.set(130 * scaleFactor, 65 * scaleFactor, 1);
+                sprite.scale.set(120 * scaleFactor, 60 * scaleFactor, 1);
+                sprite.renderOrder = 10;
+                // 锚点改为底边中心：整个标注从地表顶点向上展开，不再有一半插入地形内部造成遮挡闪烁
+                sprite.center.set(0.5, 0);
 
-                sprite.userData = { baseY: pos[bestIdx * 3 + 1] };
-                sprite.position.set(pos[bestIdx * 3], pos[bestIdx * 3 + 1] + offsetVal * exaggeration, pos[bestIdx * 3 + 2]);
+                sprite.userData = { baseY: pos[bestIdx * 3 + 1], liftMeters: CONTOUR_LABEL_LIFT_METERS, targetVisible: true };
+                sprite.position.set(pos[bestIdx * 3], pos[bestIdx * 3 + 1] + (offsetVal + CONTOUR_LABEL_LIFT_METERS) * exaggeration, pos[bestIdx * 3 + 2]);
                 window.labelGroup.add(sprite);
                 addedCount++;
             }

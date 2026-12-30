@@ -52,7 +52,8 @@ function updateLabelOffset(value) {
         const exaggeration = parseFloat(document.getElementById('exaggeration').value);
         window.labelGroup.children.forEach(sprite => {
             if (sprite.userData && sprite.userData.baseY !== undefined) {
-                sprite.position.y = sprite.userData.baseY + parseFloat(value) * exaggeration;
+                const lift = sprite.userData.liftMeters || 0;
+                sprite.position.y = sprite.userData.baseY + (parseFloat(value) + lift) * exaggeration;
             }
         });
     }
