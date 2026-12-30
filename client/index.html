@@ -153,9 +153,13 @@
                     <div class="border-t border-slate-800 pt-2 flex flex-col gap-2 bg-slate-900 bg-opacity-40 p-2 rounded">
                         <div class="flex items-center justify-between">
                             <span class="text-[11px] font-bold text-slate-300">坡体点选与 A—B 剖面</span>
-                            <button id="clearPatchBtn" class="px-2 py-0.5 rounded text-[11px] bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer" style="width:auto;min-width:0">清除选中</button>
+                            <div class="flex items-center gap-1">
+                                <button id="restoreTerrainBtn" disabled class="px-2 py-0.5 rounded text-[11px] bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed" style="width:auto;min-width:0">恢复原始地形</button>
+                                <button id="clearPatchBtn" class="px-2 py-0.5 rounded text-[11px] bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer" style="width:auto;min-width:0">清除选中</button>
+                            </div>
                         </div>
                         <div id="patchStatusText" class="text-[11px] text-slate-400 leading-snug">未选中：单击 3D 地形选择坡体（拖拽旋转不误选）</div>
+                        <div id="patchDeformStatus" class="text-[11px] text-amber-300/90 leading-snug hidden">局部坡体形变为教学演示，非实测地形</div>
                         <div class="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] text-slate-300">
                             <span>点坡度 <b id="patchSlope" class="text-sky-300">—</b></span>
                             <span>坡向 <b id="patchAspect" class="text-sky-300">—</b></span>

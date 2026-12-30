@@ -8,15 +8,30 @@ import {
     fitSlopeRawDeg, fitSlopeDeg, mountainP70, aspectFromGradient, ASPECT_ZH
 } from './patchProfile.js';
 import { selectionGroundSpans } from './terrainSlope.js';
+import { deformPatch, MIN_BETA_DEG, patchBetaRange } from './slopePatch.js';
 
 const S = { scen: 'residual', beta: 32, rainRate: 25, dur: 24, veg: 60, drainage: false, overlay: 100, thicknessK: 0.01, bedrockMask: true };
 let tNow = 0, playing = false, lastTs = null, series = [], failT = null;
 const $ = id => document.getElementById(id);
 
 // 阶段 5A：坡体点选状态（只读联动，不改三维网格顶点）
-let activePatch = null;          // { u, v, lon, lat, radiusPct, dirUV, halfLen, profile, slopeDeg, elev, fitBetaRaw, fitBeta, aspectCode, manualBeta }
+let activePatch = null;          // { u, v, lon, lat, radiusPct, dirUV, halfLen, profile, slopeDeg, elev, fitBetaRaw, fitBeta, aspectCode, manualBeta, origFitLine, origBetaDeg }
 let currentBetaTag = '场景默认'; // 坡角来源标签：山地P70 / 坡体拟合 / 手动 / 场景默认 / AI指令
 let regionP70Cache = { mesh: null, stats: null };
+
+// 阶段 5B：局部坡体形变状态
+const patchDeform = {
+    deformed: false,          // 当前三维网格是否存在非零局部形变
+    origBetaDeg: null,        // 选中坡体基线拟合坡角（度）
+    origPanelBeta: null,      // 首次进入形变前的面板坡角（恢复原始地形时还原）
+    origFitLine: null,        // 原始地形回归线 {aInt, bSlope}，形变后作为固定参考线
+    savedTextureMode: null,   // 首次形变前的下拉框贴图模式
+    savedUniformMode: null,   // 首次形变前的 shader uTextureMode 值（兼容卫星贴图降级回退）
+    autoSwitchedMode: false,  // 当前是否处于「因形变自动切到 riskMap」状态
+    lastResult: null          // 最近一次 deformPatch 量化结果
+};
+let deformTrailTimer = null, lastDeformTs = 0;
+const TEXTURE_MODE_ENUM = { procedural: 0.0, satellite: 1.0, riskMap: 2.0, satelliteFs: 3.0 };
 
 function readTerrainData() {
     const mesh = window.terrainMesh;
@@ -42,10 +57,39 @@ function getRegionP70Stats() {
     return stats;
 }
 
+// 坡角滑块量程：默认（无选中坡体）固定 10°–45°；选中坡体后按该坡体原始拟合 β 自适应 ±15°（见 patchBetaRange）
+const BETA_DEFAULT_RANGE = { min: 10, max: 45 };
+const BETA_MAX_DEG = 45;    // 上限沿用 45°（不越过 >55° 基岩掩膜）
+const BETA_MAX_DELTA = 15;  // 相对原始坡角最大调整幅度 ±15°（与 slopePatch.js maxDeltaDeg 一致）
+
 function betaSliderRange() {
     const el = $('demoBeta');
     const min = parseFloat(el?.min); const max = parseFloat(el?.max);
-    return { min: Number.isFinite(min) ? min : 20, max: Number.isFinite(max) ? max : 45 };
+    return {
+        min: Number.isFinite(min) ? min : BETA_DEFAULT_RANGE.min,
+        max: Number.isFinite(max) ? max : BETA_DEFAULT_RANGE.max
+    };
+}
+
+// A：选中坡体时滑杆量程 = patchBetaRange(orig)（±15°、下限 min(orig,2°)、上限 45°，向外取整 0.1°）
+function getPatchBetaRange(origDeg) {
+    return patchBetaRange(origDeg, { maxDeltaDeg: BETA_MAX_DELTA, maxDeg: BETA_MAX_DEG, floorDeg: MIN_BETA_DEG });
+}
+
+function setBetaSliderRange(range) {
+    const el = $('demoBeta');
+    if (!el) return;
+    el.min = String(range.min); el.max = String(range.max);
+}
+
+function resetBetaSliderRange() { setBetaSliderRange(BETA_DEFAULT_RANGE); }
+
+// 按新选中坡体的原始拟合 β 设定自适应量程，并把 fitBeta 按新量程重取（初值 = 原始拟合 β，不再被 10° 下限抬高）
+function adoptPatchBetaRange(patch) {
+    const range = getPatchBetaRange(patch.fitBetaRaw);
+    setBetaSliderRange(range);
+    patch.fitBeta = Math.min(range.max, Math.max(range.min, patch.fitBetaRaw));
+    return range;
 }
 
 function buildPatchData(u, v, radiusPct, manualBeta = false) {
@@ -95,13 +139,199 @@ function applyRegionAutoBeta() {
     syncInputs();
 }
 
-// 供 render3d.js 单击地形回调：选中坡体并自动填充拟合坡角
+function computeFitLine(profile) {
+    let sx = 0, sy = 0;
+    for (const pt of profile) { sx += pt.fromA; sy += pt.elev; }
+    const mx = sx / profile.length, my = sy / profile.length;
+    let cov = 0, vari = 0;
+    for (const pt of profile) { const dx = pt.fromA - mx; cov += dx * (pt.elev - my); vari += dx * dx; }
+    const bSlope = vari > 1e-9 ? cov / vari : 0;
+    return { aInt: my - bSlope * mx, bSlope };
+}
+
+// 不重建几何体，仅切换 shader 显示模式（避免局部形变顶点被 DEM 重建覆盖）
+function setTextureModeFast(mode, uniformVal) {
+    const tm = $('textureMode');
+    if (tm) tm.value = mode;
+    const u = window.terrainMesh?.material?.uniforms;
+    if (u?.uTextureMode) {
+        u.uTextureMode.value = uniformVal !== undefined ? uniformVal : (TEXTURE_MODE_ENUM[mode] ?? 2.0);
+        u.uTextureMode.needsUpdate = true;
+    }
+    window.syncOverlayVisibility?.();
+}
+
+function restoreSavedTextureMode() {
+    if (!patchDeform.autoSwitchedMode) return;
+    setTextureModeFast(patchDeform.savedTextureMode || 'satelliteFs', patchDeform.savedUniformMode ?? 2.0);
+    patchDeform.autoSwitchedMode = false;
+    patchDeform.savedTextureMode = null;
+    patchDeform.savedUniformMode = null;
+}
+
+function writeMeshArrays(pos, slope, normal) {
+    const mesh = window.terrainMesh, base = window.terrainBaseline;
+    if (!mesh || !base) return;
+    const geo = mesh.geometry;
+    geo.attributes.position.array.set(pos);
+    geo.attributes.position.needsUpdate = true;
+    geo.attributes.aSlopeDeg.array.set(slope);
+    geo.attributes.aSlopeDeg.needsUpdate = true;
+    if (geo.attributes.normal && normal) {
+        geo.attributes.normal.array.set(normal);
+        geo.attributes.normal.needsUpdate = true;
+    }
+    geo.computeBoundingSphere();
+    const arr = geo.attributes.position.array;
+    let minY = Infinity, maxY = -Infinity;
+    for (let i = 1; i < arr.length; i += 3) { if (arr[i] < minY) minY = arr[i]; if (arr[i] > maxY) maxY = arr[i]; }
+    window.updateTerrainSides?.(arr, base.gridSize, base.size, minY, maxY);
+    regionP70Cache = { mesh: null, stats: null }; // 坡角场已变化，刷新山地 P70 缓存
+}
+
+// 把网格与贴图恢复到基线，并清理形变状态（不清选中态、不改面板 S.beta）
+function resetMeshToBaseline() {
+    clearTimeout(deformTrailTimer); deformTrailTimer = null;
+    const base = window.terrainBaseline;
+    if (base && window.terrainMesh && patchDeform.deformed) {
+        writeMeshArrays(base.positions, base.slopeDeg, base.normals);
+    }
+    restoreSavedTextureMode();
+    patchDeform.deformed = false;
+    patchDeform.lastResult = null;
+}
+
+function patchRadiusMeters(patch) {
+    return patch.lengthMeters / 2; // AB 剖面总地面长的一半 = 圆半径（地面米）
+}
+
+// 5B 核心：对当前选中坡体执行局部形变并同步 3D 属性、贴图模式、AB 剖面、FS 曲线与失稳占比
+window.runPatchDeformation = function () {
+    const base = window.terrainBaseline;
+    if (!activePatch || !base || !window.terrainMesh) return null;
+    const u = activePatch.u, v = activePatch.v, radiusPct = activePatch.radiusPct;
+    if (patchDeform.origPanelBeta === null) {
+        patchDeform.origPanelBeta = S.beta;
+        patchDeform.origBetaDeg = activePatch.origBetaDeg ?? activePatch.fitBetaRaw;
+        patchDeform.origFitLine = activePatch.origFitLine || computeFitLine(activePatch.profile);
+    }
+    const orig = patchDeform.origBetaDeg;
+    let target = S.beta;
+    // 回到原始拟合坡角附近（±0.15°）时精确吸附回基线，触发贴图模式恢复
+    if (Math.abs(target - orig) < 0.15) {
+        target = orig;
+        S.beta = Number(orig.toFixed(1));
+        syncInputs();
+    }
+    const res = deformPatch({
+        baselinePositions: base.positions, baselineSlopeDeg: base.slopeDeg,
+        gridSize: base.gridSize, size: base.size, spans: base.spans, exaggeration: base.exaggeration,
+        centerUV: { u, v }, radiusMeters: patchRadiusMeters(activePatch), dirUV: activePatch.dirUV,
+        origBetaDeg: orig, targetBetaDeg: target, maxDeltaDeg: BETA_MAX_DELTA
+    });
+    writeMeshArrays(res.positions, res.slopeDeg, res.normals);
+    patchDeform.lastResult = res;
+    patchDeform.deformed = !res.isOriginal;
+    if (res.isOriginal) patchDeform.origPanelBeta = null; // 已回到基线，下次重新拖动时重新记录初值
+
+    if (patchDeform.deformed && !patchDeform.autoSwitchedMode) {
+        const tm = $('textureMode');
+        patchDeform.savedTextureMode = tm?.value || 'satelliteFs';
+        patchDeform.savedUniformMode = window.terrainMesh.material.uniforms?.uTextureMode?.value ?? 3.0;
+        setTextureModeFast('riskMap');
+        patchDeform.autoSwitchedMode = true;
+    } else if (!patchDeform.deformed) {
+        restoreSavedTextureMode();
+    }
+
+    const p = buildPatchData(u, v, radiusPct, true);
+    if (p) {
+        p.manualBeta = true;
+        p.origBetaDeg = orig;
+        p.origFitLine = patchDeform.origFitLine;
+        activePatch = p;
+    }
+    window.renderPatchHighlight?.({ u, v, radiusWorld: activePatch.halfLen, profile: activePatch.profile });
+    update();
+    return res;
+};
+
+function schedulePatchDeform() {
+    if (!activePatch) return;
+    clearTimeout(deformTrailTimer);
+    deformTrailTimer = setTimeout(() => {
+        deformTrailTimer = null;
+        window.runPatchDeformation();
+    }, 50); // 50ms 防抖（20fps），拖动停稳后精确落位
+}
+
+// 恢复原始地形：写回基线顶点/坡度/法线、还原 S.beta 与贴图模式
+window.restoreOriginalTerrain = function (opts = {}) {
+    const savedOrigPanelBeta = patchDeform.origPanelBeta;
+    resetMeshToBaseline();
+    patchDeform.origPanelBeta = null;
+    if (activePatch) {
+        const u = activePatch.u, v = activePatch.v, rp = activePatch.radiusPct;
+        resetBetaSliderRange();
+        const p = buildPatchData(u, v, rp, opts.keepManual === true ? activePatch.manualBeta : false);
+        if (p) {
+            p.origBetaDeg = p.fitBetaRaw;
+            p.origFitLine = computeFitLine(p.profile);
+            adoptPatchBetaRange(p);
+            activePatch = p;
+        }
+        if (opts.resetBeta !== false) {
+            const { min, max } = betaSliderRange();
+            const restoreBeta = savedOrigPanelBeta != null
+                ? savedOrigPanelBeta : (p ? (p.origBetaDeg ?? p.fitBetaRaw) : 20);
+            S.beta = Number(Math.min(max, Math.max(min, restoreBeta)).toFixed(1));
+            currentBetaTag = '坡体拟合';
+        }
+        if (!p) { syncInputs(); update(); return window.getPatchSelection(); }
+        patchDeform.origBetaDeg = activePatch.origBetaDeg;
+        patchDeform.origPanelBeta = null;
+        patchDeform.origFitLine = activePatch.origFitLine;
+        window.renderPatchHighlight?.({ u, v, radiusWorld: activePatch.halfLen, profile: activePatch.profile });
+        if (opts.resetBeta !== false) syncInputs();
+        update();
+    }
+    return window.getPatchSelection();
+};
+
+window.getPatchDeformState = function () {
+    const r = patchDeform.lastResult;
+    return {
+        deformed: patchDeform.deformed,
+        autoSwitchedMode: patchDeform.autoSwitchedMode,
+        savedTextureMode: patchDeform.savedTextureMode,
+        textureMode: $('textureMode')?.value || null,
+        origBetaDeg: patchDeform.origBetaDeg,
+        panelBeta: S.beta,
+        fitBetaRawCurrent: activePatch ? activePatch.fitBetaRaw : null,
+        lastResult: r ? {
+            isOriginal: r.isOriginal, targetBetaDeg: r.targetBetaDeg, effectiveTargetBetaDeg: r.effectiveTargetBetaDeg,
+            fitBetaBefore: r.fitBetaBefore, fitBetaAfter: r.fitBetaAfter, fitBetaRawAfter: r.fitBetaRawAfter,
+            changedVertices: r.changedVertices, maxDeltaH: r.maxDeltaH, maxDeltaCap: r.maxDeltaCap,
+            clampedTarget: r.clampedTarget, clampedByDeltaH: r.clampedByDeltaH, volumeDeltaM3: r.volumeDeltaM3
+        } : null
+    };
+};
+
+// 供 render3d.js 单击地形回调：选中坡体并自动填充拟合坡角（点选新山体前先还原旧坡体）
 window.selectPatchAtUV = function ({ u, v }) {
+    if (patchDeform.deformed || patchDeform.autoSwitchedMode || patchDeform.origPanelBeta !== null) resetMeshToBaseline();
+    resetBetaSliderRange(); // 先按默认量程建剖面，避免沿用上一块坡体的自适应量程
     const radiusEl = $('patchRadius');
     const radiusPct = radiusEl ? (parseFloat(radiusEl.value) || 15) / 100 : 0.15;
     const patch = buildPatchData(u, v, radiusPct, false);
     if (!patch) return null;
+    patch.origBetaDeg = patch.fitBetaRaw;
+    patch.origFitLine = computeFitLine(patch.profile);
+    adoptPatchBetaRange(patch); // A：滑杆量程随该坡体原始拟合 β 自适应（±15°），初值 = 原始拟合 β
     activePatch = patch;
+    patchDeform.origBetaDeg = patch.fitBetaRaw;
+    patchDeform.origPanelBeta = null;
+    patchDeform.origFitLine = patch.origFitLine;
     applyBetaFromFit(patch);
     syncInputs();
     window.renderPatchHighlight?.({ u: patch.u, v: patch.v, radiusWorld: patch.halfLen, profile: patch.profile });
@@ -109,21 +339,34 @@ window.selectPatchAtUV = function ({ u, v }) {
     return window.getPatchSelection();
 };
 
-// 换地形/换地区/手动清除：清空选中态，并按当前山地 P70（无数据退回场景默认）恢复自动坡角
+// 换地形/换地区/手动清除：恢复基线、清空选中态，并按当前山地 P70（无数据退回场景默认）恢复自动坡角
 window.clearPatchSelection = function (opts = {}) {
+    resetMeshToBaseline();
+    resetBetaSliderRange(); // 取消选中后滑杆恢复固定 10°–45°
     activePatch = null;
+    patchDeform.origBetaDeg = null;
+    patchDeform.origPanelBeta = null;
+    patchDeform.origFitLine = null;
     window.clearPatchHighlight?.();
     if (opts.keepBeta !== true) applyRegionAutoBeta();
     update();
     return window.getPatchSelection();
 };
 
-// 仅切换贴图等不改变几何的重建后：保留选中与手动标记，重采样剖面并刷新 3D 高亮贴合
+// 仅切换贴图等不改变几何的重建后：网格由 DEM 重建为未形变状态，保留选中与手动标记并刷新高亮贴合
 window.refreshPatchSelection = function () {
+    resetMeshToBaseline();
+    patchDeform.origPanelBeta = null;
     if (!activePatch) { render(); return null; }
+    resetBetaSliderRange();
     const p = buildPatchData(activePatch.u, activePatch.v, activePatch.radiusPct, activePatch.manualBeta);
     if (p) {
+        p.origBetaDeg = p.fitBetaRaw;
+        p.origFitLine = computeFitLine(p.profile);
+        adoptPatchBetaRange(p);
         activePatch = p;
+        patchDeform.origBetaDeg = p.fitBetaRaw;
+        patchDeform.origFitLine = p.origFitLine;
         if (!p.manualBeta) applyBetaFromFit(p);
         syncInputs();
         window.renderPatchHighlight?.({ u: p.u, v: p.v, radiusWorld: p.halfLen, profile: p.profile });
@@ -311,13 +554,9 @@ function drawRealSection(cv, patch) {
     }
     x.textAlign = 'left';
 
-    // 拟合直线参数（最小二乘：elev = a + b*fromA）
-    let sx = 0, sy = 0;
-    for (const pt of prof) { sx += pt.fromA; sy += pt.elev; }
-    const mx = sx / prof.length, my = sy / prof.length;
-    let cov = 0, vari = 0;
-    for (const pt of prof) { const dx = pt.fromA - mx; cov += dx * (pt.elev - my); vari += dx * dx; }
-    const bSlope = vari > 1e-9 ? cov / vari : 0, aInt = my - bSlope * mx;
+    // 拟合直线参数：若已保存基线原始回归线则固定不变，作为形变前后对照基准
+    const origLine = patch.origFitLine || (() => { let sx = 0, sy = 0; for (const pt of prof) { sx += pt.fromA; sy += pt.elev; } const mx = sx / prof.length, my = sy / prof.length; let cov = 0, vari = 0; for (const pt of prof) { const dx = pt.fromA - mx; cov += dx * (pt.elev - my); vari += dx * dx; } const b = vari > 1e-9 ? cov / vari : 0; return { aInt: my - b * mx, bSlope: b }; })();
+    const bSlope = origLine.bSlope, aInt = origLine.aInt;
 
     const soilPx = Math.min(34, ih * 0.12); // 土层厚度为读图示意厚度（纵轴真实米仅对应地表线），避免 3m 土层缩成亚像素不可见
     x.save();
@@ -355,8 +594,10 @@ function drawRealSection(cv, patch) {
     x.strokeStyle = 'rgba(148,163,184,0.85)'; x.setLineDash([5, 4]); x.lineWidth = 1.5;
     x.beginPath(); x.moveTo(X(0), Y(aInt)); x.lineTo(X(L), Y(aInt + bSlope * L)); x.stroke(); x.setLineDash([]);
 
-    // 当前坡面线（亮黄实线）：斜率 = tan(S.beta)，绕剖面高程均值点 (mx,my) 旋转，
-    // 拖动坡角滑块时实时变化，与固定不变的地形拟合线区分开。
+    // 当前坡面线（亮黄实线）：斜率 = tan(S.beta)，绕剖面高程均值点旋转；
+    // 未形变时绕原剖面均值点，形变后绕当前剖面均值点，直观对照目标坡角与形变后地形折线。
+    const mx = (prof.reduce((s, p) => s + p.fromA, 0) / prof.length);
+    const my = (prof.reduce((s, p) => s + p.elev, 0) / prof.length);
     const tanBeta = Math.tan(S.beta * Math.PI / 180);
     const eSlope = d => my + tanBeta * (mx - d); // A→B 沿下坡方向下降
 
@@ -401,7 +642,7 @@ function drawRealSection(cv, patch) {
     x.font = 'bold 13px sans-serif'; x.fillStyle = '#f1f5f9';
     x.fillText(`剖面 A—B（真实地形，总长约 ${(L / 1000).toFixed(2)} km）`, pad.l, 22);
     x.font = '11px sans-serif'; x.fillStyle = '#94a3b8';
-    x.fillText(`A→B 沿最陡下降方向 · 坡向 ${patch.aspectCode}（${ASPECT_ZH[patch.aspectCode] || ''}） · 坡面 β=${S.beta.toFixed(1)}°（${currentBetaTag}） · 地形拟合 ${patch.fitBetaRaw.toFixed(1)}°`, pad.l, 39);
+    x.fillText(`A→B 沿最陡下降方向 · 坡向 ${patch.aspectCode}（${ASPECT_ZH[patch.aspectCode] || ''}） · 坡面 β=${S.beta.toFixed(1)}°（${currentBetaTag}） · ${patchDeform.deformed ? `当前拟合 ${patch.fitBetaRaw.toFixed(1)}° / 原始拟合 ${(patch.origBetaDeg ?? patch.fitBetaRaw).toFixed(1)}°` : `地形拟合 ${patch.fitBetaRaw.toFixed(1)}°`}`, pad.l, 39);
     // 在坡面线右段直接标注当前 β（深色描边保证压在地形线上也可读）
     const dTag = L * 0.62, eTag = eSlope(dTag); const tagX = X(dTag), tagY = Y(eTag) - 9;
     if (tagY > pad.t + 12 && tagY < H - pad.b - 6) {
@@ -436,9 +677,12 @@ function updatePatchDom() {
     const stats = getRegionP70Stats();
     const regEl = $('regionBetaInfo');
     if (regEl) {
-        regEl.textContent = stats && Number.isFinite(stats.p70)
+        const baseTxt = stats && Number.isFinite(stats.p70)
             ? `本区典型坡度 ${stats.p70.toFixed(1)}°（山地P70）· 陡坡参考 P90 ${stats.p90.toFixed(1)}°`
             : `本区典型坡度 场景默认 ${SCENARIOS[S.scen].beta}°（地形未就绪）`;
+        // 选中坡体时量程随该坡体原始拟合 β 自适应（±15°），显式标出当前可调范围
+        const rangeHint = activePatch ? ` · 可调形变范围 ${betaSliderRange().min.toFixed(1)}°–${betaSliderRange().max.toFixed(1)}°（原始 β±${BETA_MAX_DELTA}°）` : '';
+        regEl.textContent = baseTxt + rangeHint;
     }
     // 读数口径说明：大字 FS 是「代表坡角」均质坡的结果，热力图是逐点真实坡度，两者分开标注
     const basisEl = $('fsBasisNote');
@@ -451,6 +695,34 @@ function updatePatchDom() {
         }
     }
     const stEl = $('patchStatusText');
+    const defStEl = $('patchDeformStatus');
+    const restoreBtn = $('restoreTerrainBtn');
+    const canRestore = !!(activePatch && patchDeform.deformed);
+    if (restoreBtn) {
+        restoreBtn.disabled = !canRestore;
+        restoreBtn.className = canRestore
+            ? 'px-2 py-0.5 rounded text-[11px] bg-amber-600 text-white border border-amber-500 cursor-pointer hover:bg-amber-500'
+            : 'px-2 py-0.5 rounded text-[11px] bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed';
+        restoreBtn.style.width = 'auto'; restoreBtn.style.minWidth = '0';
+    }
+    if (defStEl) {
+        if (activePatch) {
+            const orig = patchDeform.origBetaDeg ?? activePatch.origBetaDeg ?? activePatch.fitBetaRaw;
+            const rM = patchRadiusMeters(activePatch);
+            const rTxt = rM >= 1000 ? `${(rM / 1000).toFixed(2)} km` : `${Math.round(rM)} m`;
+            const clampNote = patchDeform.lastResult && (patchDeform.lastResult.clampedTarget || patchDeform.lastResult.clampedByDeltaH) ? '（已按安全边界钳制）' : '';
+            const status = patchDeform.deformed
+                ? `三维形变中：目标 β=${S.beta.toFixed(1)}° → 剖面重拟合 ${activePatch.fitBetaRaw.toFixed(1)}°${clampNote}`
+                : '未形变：拖动上方坡角滑块，可使该坡体三维网格同步变陡/变缓';
+            defStEl.textContent = `已选坡体：中心(${activePatch.lon.toFixed(4)}, ${activePatch.lat.toFixed(4)}) · 半径 ${rTxt} · 原始 β ${orig.toFixed(1)}° → 当前 β ${S.beta.toFixed(1)}°｜${status}（局部坡体形变为教学演示，非实测地形）`;
+            defStEl.classList.remove('hidden');
+            defStEl.classList.toggle('text-amber-300', patchDeform.deformed);
+            defStEl.classList.toggle('text-slate-400', !patchDeform.deformed);
+        } else {
+            defStEl.textContent = '';
+            defStEl.classList.add('hidden');
+        }
+    }
     if (!stEl) return;
     if (activePatch) {
         stEl.textContent = `已选中坡体 · ${activePatch.manualBeta ? '坡角手动锁定（不被自动覆盖）' : '坡角随坡体自动联动'}`;
@@ -585,20 +857,34 @@ window.initDemoPanel = function () {
         b.onclick = () => {
             S.scen = k; S.beta = v.beta; S.veg = v.veg; tNow = 0;
             currentBetaTag = '场景默认';
-            if (activePatch) activePatch.manualBeta = true;
+            if (activePatch) {
+                // 选中坡体时场景默认坡角也需落在自适应量程内，避免滑杆显示与 S.beta 不一致
+                const { min, max } = betaSliderRange();
+                S.beta = Math.min(max, Math.max(min, S.beta));
+                activePatch.manualBeta = true;
+            }
             syncInputs(); update();
         };
         scenDiv.appendChild(b);
     });
     [['demoBeta', 'beta'], ['demoRainRate', 'rainRate'], ['demoDur', 'dur'], ['demoVeg', 'veg'], ['demoOverlay', 'overlay']]
         .forEach(([id, key]) => $(id).addEventListener('input', e => {
+            // 在覆盖 S.beta 之前记录进入形变前的面板坡角，保证「恢复原始地形」准确还原拖动前初值
+            if (key === 'beta' && activePatch && patchDeform.origPanelBeta === null) patchDeform.origPanelBeta = S.beta;
             S[key] = +e.target.value;
             if (key === 'beta') {
                 currentBetaTag = '手动';
                 if (activePatch) activePatch.manualBeta = true;
             }
             update();
+            if (key === 'beta') schedulePatchDeform(); // 5B：选中坡体时 50ms 防抖驱动局部三维形变；无选中只改面板
         }));
+    // 松手（change）立即完成形变，不等防抖计时器
+    $('demoBeta')?.addEventListener('change', () => {
+        if (!activePatch) return;
+        clearTimeout(deformTrailTimer); deformTrailTimer = null;
+        window.runPatchDeformation();
+    });
     // 坡体圆半径滑杆（5%–30%）：实时更新圆环、AB 剖面与剖面折线；非手动坡角时同步更新拟合坡角
     const radiusEl = $('patchRadius');
     if (radiusEl) radiusEl.addEventListener('input', () => {
@@ -607,16 +893,24 @@ window.initDemoPanel = function () {
         if (activePatch) {
             const p = buildPatchData(activePatch.u, activePatch.v, val / 100, activePatch.manualBeta);
             if (p) {
+                p.origBetaDeg = activePatch.origBetaDeg;
+                p.origFitLine = activePatch.origFitLine;
                 activePatch = p;
-                if (!p.manualBeta) applyBetaFromFit(p);
+                if (!p.manualBeta && !patchDeform.deformed) applyBetaFromFit(p);
                 syncInputs();
-                window.renderPatchHighlight?.({ u: p.u, v: p.v, radiusWorld: p.halfLen, profile: p.profile });
             }
+            if (patchDeform.deformed) {
+                window.runPatchDeformation(); // 半径改变时按新圆域重算当前目标形变
+                return;
+            }
+            window.renderPatchHighlight?.({ u: p.u, v: p.v, radiusWorld: p.halfLen, profile: p.profile });
         }
         update();
     });
     const clearBtn = $('clearPatchBtn');
     if (clearBtn) clearBtn.addEventListener('click', () => { window.clearPatchSelection(); });
+    const restoreBtn = $('restoreTerrainBtn');
+    if (restoreBtn) restoreBtn.addEventListener('click', () => { window.restoreOriginalTerrain(); });
     $('demoDrainage').addEventListener('change', e => { S.drainage = e.target.checked; update(); });
     const kSel = $('fsThicknessK');
     if (kSel) kSel.addEventListener('change', e => { S.thicknessK = +e.target.value; render(); });
@@ -637,9 +931,7 @@ window.initDemoPanel = function () {
         // 演示播放时切到 FS 风险图，并让降雨粒子配合
         const tm = $('textureMode');
         if (playing && tm && tm.value !== 'riskMap' && tm.value !== 'satelliteFs') {
-            tm.value = 'riskMap';
-            window.syncOverlayVisibility?.();
-            window.generate3DTerrain?.();
+            setTextureModeFast('riskMap'); // 直接改 shader uniform，不重建几何，保留局部形变
         }
         if (window.rainSystemInstance) {
             window.rainSystemInstance.setIntensity(Math.min(1, S.rainRate / 60), 12000);
@@ -667,11 +959,23 @@ window.initDemoPanel = function () {
 
 // 供大模型交互层调用：应用一条已校验指令并播放
 window.applyDemoCommand = function (cmd) {
-    S.scen = cmd.scen; S.beta = cmd.beta; S.rainRate = cmd.rainRate;
-    S.dur = cmd.dur; S.veg = cmd.veg; S.drainage = cmd.drainage;
+    if (activePatch && Number.isFinite(cmd.beta) && patchDeform.origPanelBeta === null) patchDeform.origPanelBeta = S.beta;
+    if (cmd.scen && SCENARIOS[cmd.scen]) S.scen = cmd.scen;
+    if (Number.isFinite(cmd.beta)) {
+        let nb = cmd.beta;
+        // 选中坡体时把 AI 指令坡角也钳进当前自适应滑杆量程，保证面板读数与三维形变目标一致
+        if (activePatch) { const { min, max } = betaSliderRange(); nb = Math.min(max, Math.max(min, nb)); }
+        S.beta = nb;
+    }
+    if (Number.isFinite(cmd.rainRate)) S.rainRate = cmd.rainRate;
+    if (Number.isFinite(cmd.dur)) S.dur = cmd.dur;
+    if (Number.isFinite(cmd.veg)) S.veg = cmd.veg;
+    if (typeof cmd.drainage === 'boolean') S.drainage = cmd.drainage;
     currentBetaTag = 'AI指令';
     if (activePatch) activePatch.manualBeta = true;
     tNow = 0; syncInputs(); update();
+    // 5B：存在选中坡体且指令改变坡角时，同步触发局部三维形变（与滑块同链路、同 ±15°/[min(orig,2°),60] 钳制）；无选中只改面板
+    if (activePatch && Number.isFinite(cmd.beta)) window.runPatchDeformation();
     const btn = $('demoPlay');
     if (btn && !playing) btn.click();
 };
@@ -680,11 +984,14 @@ window.getDemoState = function () {
     const p = SCENARIOS[S.scen];
     const fsMin = Math.min(...series.map(x => x.fs));
     const satPeak = Math.max(...series.map(x => x.m));
-    return {
+    const state = {
         scen: S.scen, scenarioName: p.name, beta: S.beta, rainRate: S.rainRate,
         dur: S.dur, veg: S.veg, drainage: S.drainage,
         fsInit: +series[0].fs.toFixed(2), fsMin: +fsMin.toFixed(2),
         failT: failT === null ? null : +failT.toFixed(1),
         satPeak: +satPeak.toFixed(2), rainTotal: Math.round(S.rainRate * S.dur)
     };
+    // 选中坡体时附带当前自适应坡角量程，指令解析/校验按它钳制 beta
+    if (activePatch) state.betaRange = [betaSliderRange().min, betaSliderRange().max];
+    return state;
 };

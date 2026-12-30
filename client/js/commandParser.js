@@ -6,6 +6,14 @@ export const RANGES = { beta: [20, 45], rainRate: [0, 60], dur: [6, 48], veg: [0
 
 const clamp = (v, [lo, hi]) => Math.max(lo, Math.min(hi, v));
 
+// 选中坡体时面板坡角量程随该坡体原始拟合 β 自适应（getDemoState().betaRange），指令 beta 按该量程钳制；
+// 未选中坡体时沿用固定 [20,45]
+function betaRangeOf(current) {
+    const r = current?.betaRange;
+    return Array.isArray(r) && r.length === 2 && Number.isFinite(r[0]) && Number.isFinite(r[1]) && r[1] > r[0]
+        ? r : RANGES.beta;
+}
+
 /** 校验并钳制大模型返回的指令对象；非法返回 null */
 export function validateCommand(raw, current) {
     if (!raw || typeof raw !== 'object') return null;
@@ -21,7 +29,8 @@ export function validateCommand(raw, current) {
     const cmd = { action: 'simulate', scen, reply: typeof raw.reply === 'string' ? raw.reply : '' };
     for (const k of Object.keys(RANGES)) {
         const v = Number(raw[k]);
-        cmd[k] = Number.isFinite(v) ? clamp(Math.round(v), RANGES[k]) : base[k];
+        const range = k === 'beta' ? betaRangeOf(current) : RANGES[k];
+        cmd[k] = Number.isFinite(v) ? clamp(Math.round(v), range) : base[k];
     }
     cmd.drainage = typeof raw.drainage === 'boolean' ? raw.drainage : base.drainage;
     return cmd;
@@ -67,10 +76,18 @@ export function parseCommandLocal(text, current) {
     if (/打开排水|排水工程|加排水|有排水/.test(t)) { cmd.drainage = true; touched = true; }
     else if (/关(?:闭|掉)排水|没排水|无排水/.test(t)) { cmd.drainage = false; touched = true; }
 
-    const betaM = t.match(/(\d+)\s*(?:度|°)/);
-    if (betaM) { cmd.beta = +betaM[1]; touched = true; }
-    else if (/坡(?:再)?陡/.test(t)) { cmd.beta = cmd.beta + 5; touched = true; }
-    else if (/坡(?:再)?缓/.test(t)) { cmd.beta = cmd.beta - 5; touched = true; }
+    const betaRelM = t.match(/(变陡|调陡|加陡|增陡|变缓|调缓|减缓|加缓)(?:了)?\s*(\d+(?:\.\d+)?)?\s*(?:度|°)?/);
+    if (betaRelM) {
+        const delta = betaRelM[2] !== undefined ? parseFloat(betaRelM[2]) : 5;
+        const sign = /陡/.test(betaRelM[1]) ? 1 : -1;
+        cmd.beta = cmd.beta + sign * delta;
+        touched = true;
+    } else {
+        const betaM = t.match(/(\d+)\s*(?:度|°)/);
+        if (betaM) { cmd.beta = +betaM[1]; touched = true; }
+        else if (/坡(?:再)?陡/.test(t)) { cmd.beta = cmd.beta + 5; touched = true; }
+        else if (/坡(?:再)?缓/.test(t)) { cmd.beta = cmd.beta - 5; touched = true; }
+    }
 
     if (!touched) return null;
     return validateCommand({ action: 'simulate', scenario: cmd.scen, ...cmd }, current);

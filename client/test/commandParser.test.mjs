@@ -54,3 +54,18 @@ test('大模型输出校验：越界钳制、非法拒绝', () => {
     assert.strictEqual(validateCommand(null, cur), null);
     assert.strictEqual(validateCommand({ action: 'answer', reply: '因为饱和度上升' }, cur).action, 'answer');
 });
+
+test('相对坡角指令：「把这块坡变陡 5 度」按当前坡角增量计算', () => {
+    assert.strictEqual(parseCommandLocal('把这块坡变陡5度', cur).beta, 37);
+    assert.strictEqual(parseCommandLocal('让这块坡变缓3度', cur).beta, 29);
+});
+
+test('缓坡自适应量程：beta 按 current.betaRange 钳制，不被人为抬到 20°', () => {
+    const low = { scen: 'residual', beta: 6, rainRate: 25, dur: 24, veg: 60, drainage: false, betaRange: [2, 21] };
+    assert.strictEqual(parseCommandLocal('把这块坡变陡5度', low).beta, 11);
+    assert.strictEqual(parseCommandLocal('让这块坡变缓3度', low).beta, 3);
+    assert.strictEqual(parseCommandLocal('坡角30度', low).beta, 21); // 钳到自适应上限
+    assert.strictEqual(validateCommand({ action: 'simulate', scenario: 'residual', beta: 1, rainRate: 25, dur: 24, veg: 60 }, low).beta, 2); // 钳到自适应下限
+    // 未传 betaRange 时保持原 [20,45] 规则
+    assert.strictEqual(validateCommand({ action: 'simulate', scenario: 'residual', beta: 10, rainRate: 25, dur: 24, veg: 60 }, cur).beta, 20);
+});
