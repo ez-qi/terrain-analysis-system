@@ -18,6 +18,13 @@ terrain-analysis-system/
 2. 在项目根目录创建 `.env` 文件（**不要提交 Git**），填入密钥：
 
 ```bash
+# 腾讯云 TokenHub 混元（主供应商，OpenAI 兼容接口）
+HUNYUAN_API_KEY=your_hunyuan_api_key
+HUNYUAN_BASE_URL=https://tokenhub.tencentmaas.com/v1
+HUNYUAN_MODEL=hy4-flash
+HUNYUAN_THINKING=disabled
+LLM_PROVIDER=hunyuan
+# 可选兜底
 DEEPSEEK_API_KEY=your_deepseek_api_key
 TDT_TK=your_tianditu_token
 PORT=3001
@@ -63,7 +70,7 @@ npm install && npm start          # Express 同时提供静态文件和 API
 |---|---|
 | **2D 地图选区** | Leaflet 交互地图，点击选择地形区域 |
 | **3D 地形渲染** | Three.js 实时渲染，支持等高线、光照、水位模拟 |
-| **AI 地名解析** | 输入地名，通过 DeepSeek AI 自动获取坐标（密钥仅在后端） |
+| **AI 地名解析** | 输入地名，通过腾讯云混元大模型（TokenHub 兼容接口，DeepSeek 兜底）自动获取坐标（密钥仅在后端） |
 | **真实 DEM 高程** | 本地 GeoTIFF 数据或 Open-Meteo 在线高程，自动回退 |
 | **卫星影像贴图** | 天地图遥感影像（Token 仅在后端，不暴露） |
 | **降雨模拟** | Three.js 粒子系统 + 时序控制，模拟 0-72h 降雨过程 |
@@ -78,7 +85,7 @@ npm install && npm start          # Express 同时提供静态文件和 API
 | 3D 渲染 | Three.js |
 | 后端 | Node.js + Express |
 | DEM 数据 | 本地 GeoTIFF (geotiff.js) / Open-Meteo 回退 |
-| AI 引擎 | DeepSeek API（通过后端代理） |
+| AI 引擎 | 腾讯云 TokenHub 混元（`hy4-flash` 默认，OpenAI 兼容接口；DeepSeek 可选兜底） |
 | 卫星瓦片 | 天地图（通过后端代理，磁盘 LRU 缓存） |
 
 ## API 接口
@@ -86,13 +93,13 @@ npm install && npm start          # Express 同时提供静态文件和 API
 | 接口 | 方法 | 说明 |
 |---|---|---|
 | `/api/health` | GET | 健康检查 |
-| `/api/proxy/ai` | POST | DeepSeek AI 代理（地名解析/生态分析） |
+| `/api/proxy/ai` | POST | 大模型代理（混元为主、DeepSeek 兜底；地名解析/生态分析/指令解析/讲解） |
 | `/api/dem/elevation` | GET | 高程网格数据（?lat=&lon=&size=&resolution=） |
 | `/api/tiles/:z/:x/:y` | GET | 卫星瓦片代理 |
 | `/api/tiles/static` | GET | 静态卫星影像（?lon=&lat=&zoom=） |
 
 ## 本地部署说明
 
-- 所有 API Key（DeepSeek、天地图）**仅存在于后端** `.env` 文件中，前端不持有任何密钥
+- 所有 API Key（混元 / DeepSeek、天地图）**仅存在于后端** `.env` 文件中，前端不持有任何密钥
 - 开发时 Vite 自动将 `/api/*` 请求代理到后端 `:3001`，无跨域问题
 - 前端文件迁移到 `client/` 目录后，原根目录下的 `js/` 和 `css/` 已不再使用

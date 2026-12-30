@@ -1,14 +1,59 @@
-# 演示系统优化计划书（卫星贴图贴合 / 地形光滑与加载 / 陡坡 FS 失稳 / 演示与地形关联）
+# 演示系统优化计划书（卫星贴合 / 地形光滑 / FS 标定 / 演示与地形联动 / 坡体 AB 剖面 / 植被与浮动面板）
 
-- **日期**: 2026-12-29
-- **仓库**: `C:\Users\qi\Desktop\65sgq\65上官琦\terrain-analysis-system`（main，HEAD `027a170`）
-- **依据**: `docs/superpowers/specs/2026-12-27-landslide-demo-design.md`
-- **状态**: 仅计划，未改代码；待确认后按 P1→P4 逐条执行
-- **说明**: 工作区现有侧边栏精简整合的 6 个未提交改动（`client/index.html`、`css/style.css`、`js/main.js`、`js/demoPanel.js`、`js/rainSystem.js`、`js/render3d.js`），建议作为基线先提交一次，再开始本计划。
+- **日期**: 2026-12-29（**2026-12-30 更新**；同日并入 **v3.1 修订补充**——免费大模型、安全收尾、对比模式、模型说明面板，见第 11 节）
+- **仓库**: `C:\Users\qi\Desktop\65sgq\65上官琦\terrain-analysis-system`
+- **依据**: `docs/superpowers/specs/2026-12-27-landslide-demo-design.md`、`docs/superpowers/specs/terrain-local-ai-modification-guide.md`
+- **当前代码状态**: `main` = `7237da8`（阶段 1–3、相机边界、地图标记、等高线标注均已合并）；工作分支 `feat/fs-calibration` 上有**阶段 4 的 7 个文件改动尚未提交**（等验收后提交）。未完成任务的排序见第 5、9、11.6 节。
 
 ---
 
-## 0. 先看结论：四个问题的根因都在代码里能算出来
+## 0.1 任务总览（2026-12-30 现状，按时间与分支整理）
+
+### ✅ 已完成并合并进 `main`
+
+| 阶段 | 任务 | 分支 / 提交 | 论文留档 |
+|---|---|---|---|
+| P0 | 侧边栏精简为 选址 / 演示 / AI / 视图 四区块，删除重复降雨菜单与无效参数 | `b9cfbbc` | — |
+| 阶段 1 | 坡度尺度修正：worker 内按地面实际间距中心差分输出 `aSlopeDeg`，修掉 4.64 倍水平压缩导致的初始全红 | `fix/slope-scale` → `75bfa1e` | 三地改前/改后 FS<1 占比（见手册阶段 1 汇报口径） |
+| 阶段 2 | 卫星贴图对齐：地面正方形选区 + zoom 由边长反推 + UV 子窗口裁剪；默认选区 5000 m、默认 `satelliteFs` | `fix/satellite-alignment` → `9af2950` | 富士山/泰山地标对齐验证（南北未镜像） |
+| 阶段 3 | 地形光滑与加载：SRTM 瓦片 48×48、Catmull-Rom 双三次（过冲钳制）、降噪、解析法线、`Uint32` 索引修复 256 档、并行加载与缓存 | `feat/terrain-smooth` → `eb293b7` | `docs/screenshots/demo-polish/metrics/stage3-{baseline,after}.json` + before/after 截图 |
+| 阶段 8（手册编号，原计划第 7 节） | 三维视口相机边界：`cameraBounds.js` 按选区尺寸与高差动态限制视距、远裁剪面与平移范围 | `fix/camera-zoom-limits` → `e8ba135` | `docs/screenshots/demo-polish/metrics/camera-bounds-after.json` + 截图 |
+| 补丁 | 小地图选区中心标记裂图修复（内联红色水滴 SVG） | `fix/map-marker-icon` → `bb69bdc` | `after-map-marker-fix.png` |
+| 补丁（等高线标注） | 等高线数值与地形深度冲突闪烁：透明描边文字、`center(0.5,0)`+悬浮抬升、`depthTest:false`、遮挡淡出 | `fix/contour-label-depth` → `5604ca1`（合并 `7237da8`） | `s8-label-*.png`（在 `Desktop\65sgq`，待归档） |
+
+### 🟡 已实现、待验收提交（不进 main 之前不再做别的阶段）
+
+| 阶段 | 任务 | 分支 / 工作区 | 数据与截图 |
+|---|---|---|---|
+| 阶段 4 | FS 标定收尾：坡度—土层厚度耦合 `f=clamp(1−k(β−βref),0.4,1.25)`（`βref`=场景标定坡角 32/38/24，k 可调 0/0.01/0.02，默认 0.01）、可选 >55° 基岩灰掩膜（默认开）、图例、语义说明、按顶点实时统计 `FS<1` 面积占比 | `feat/fs-calibration`，未提交：`M index.html / js/demoPanel.js / js/main.js / js/shaders.js / package.json`，`?? js/fsField.js / test/fsField.test.mjs` | `C:\Users\qi\Desktop\65sgq\s4-experiment-results.json`（三地初始/12h/22h × 三档 k）、`s4-bedrock-check.json`、`s4-*.png`（12 张） |
+
+阶段 4 测试与构建：`npm test` 39/39 通过（新增 `fsField.test.mjs` 6 条），`npm run build` 成功，`slopeModel.js` 未改。验收后建议把 `s4-*.png` 与两份 JSON 归档到 `docs/screenshots/fs-calibration/` 再提交。
+
+### ⬜ 未完成（按建议执行顺序排列，详见第 5、9、11.6 节）
+
+| 序 | 新阶段 | 内容 | 来源 | 依赖 | 建议分支 |
+|---|---|---|---|---|---|
+| 1 | **10（新增）** | 免费大模型接入：智谱 GLM 免费为主、DeepSeek 兜底、前端本地规则最后兜底（仅改 server proxy 与 .env，不改 3D/DOM） | v3.1 审查 §2.1 | 阶段 4 提交后立即做 | `feat/llm-provider-fallback` |
+| 2 | **5A** | 三维点击选坡体 → AB 剖面线 + 真实剖面图 + 该坡体拟合坡角自动填面板（合并原 A′ 与 D；点选读数） | 用户想法①前半 + 原手册 5A/D | 阶段 4 提交后从 main 切 | `feat/patch-profile` |
+| 3 | **5B** | 局部坡体形变：拖动「坡角」滑块，被选中那一块山体真实变陡/变缓，AB 剖面、3D FS 着色、FS 曲线同步；可一键恢复；含大模型 beta 指令联动 | 用户想法①后半 + v3.1 §3.1 | 依赖 5A 的选中态与剖面采样 | `feat/patch-deform` |
+| 4 | **5C** | 降雨粒子落到坡面上（读当前 mesh 高度，非 baseline）；粒子数/速度随演示雨强分档 | 原手册阶段 5 之 B | 可复用 5A 的高度采样 | `feat/rain-on-slope` |
+| 5 | **6（新增）** | 三维植被小树：InstancedMesh 低多边形树，数量随「植被覆盖」滑块 0–100% 变化；5B 形变后重新贴地 | 用户想法② | 依赖地形高度查询（与 5C 同源） | `feat/veg-instancing` |
+| 6 | **7（原 6 顺延）** | FS 失稳后冻结：首次 `FS<1` 后曲线/读数定格不再回升，播放自动停在失稳时刻 | 原手册阶段 6 | 独立 | `fix/fs-freeze-after-failure` |
+| 7 | **12（新增）** | 对比模式：两组方案 FS 曲线同屏双线 + 失稳时刻差（含 commandParser/proxy prompt/applyDemoCommand/drawChart 全链路） | v3.1 审查 §2.3 + 设计文档二期候选 | **必须排在阶段 7 之后**（冻结改动 FS 序列，先做会返工） | `feat/compare-mode` |
+| 8 | **9（新增）** | 左侧功能栏拆为可拖动浮动面板：4 个区块浮在三维视口上层、可拖拽/折叠/记忆布局/重置，3D 视口铺满全屏；只改布局不改配色 | 用户想法③ | 排最后，避免与 5A/5B/6 的侧栏 DOM 改动冲突 | `feat/floating-panels` |
+| 9 | **11（新增）** | 安全收尾：`/api/proxy/ai` 加 IP 限流 + 仅本地 CORS 收紧（key 轮换提前当场做，见下） | v3.1 审查 §2.2 | 答辩前 | `chore/proxy-security` |
+| 10 | **13（新增）** | 模型说明 / 公式出处面板：无限边坡公式及可核查出处、参数为教学典型量级、模糊映射表（暴雨≈25 mm/h，注明教学约定）、「非工程预测」边界 | v3.1 审查 §2.4 | 答辩前 | `feat/model-notes-panel` |
+| 后续可选 | 岩层侧壁 AI 分层 | 侧壁由纯色改为 AI 生成的示意地层带（已讨论方案，未立项） | 之前讨论 | 可选，答辩前有余力再做 | — |
+| 暂缓 | TWI / 坡向耦合 / 2D 边框变色 | 手册阶段 5 已写明暂缓理由（DEM 分辨率、系数主观、非重点） | — | — | — |
+
+**⚡ 立即执行（不等任何阶段，由用户本人完成，约 5 分钟）**：
+
+1. **轮换 DeepSeek key**：仓库公开在 GitHub 上，**旧提交里曾把 key 写进 `js/config.js`**（`537a53c 修复api泄露` 之前的历史版本，文档不记 key 具体内容），虽然 `537a53c` 删除了它并加了 `.gitignore`，但 **git 历史不会因后来删除而消失**，任何人克隆仓库都能翻出旧 key；此外本机根目录 `.env` 里是当前生效 key，未入库的 `js/config.local.js` 还留有一个已无代码引用的旧 key。处理步骤：① DeepSeek 控制台 → API keys → 删除历史旧 key 与 `js/config.local.js` 对应的旧 key，新建一把 key 填入根目录 `.env` 的 `DEEPSEEK_API_KEY`；② 删除无引用的 `js/config.local.js`（避免本机残留）；③ 如还想彻底清净历史，可后续用 `git filter-repo`/BFG 重写并强推，但 key 已轮换后非必须。（README 当前已是占位符 `your_deepseek_api_key`，`git log -S 'sk-' -- README.md` 为空。）
+2. **复测阶段 1 改前基线**：用 `git worktree add ../tas-baseline b9cfbbc` 检出阶段 1 之前的版本，装依赖后跑同一套三地测量脚本，得出可复现的「改前 FS<1 占比」写入 `docs/screenshots/demo-polish/metrics/stage1-baseline.json`（不要凭记忆填数）。
+
+---
+
+## 0.2 四个原始问题的根因速览（阶段 1–3 的决策依据，已按第 1–3 节落地）
 
 | # | 问题 | 根因（已定位） | 核心方案 |
 |---|---|---|---|
@@ -164,24 +209,35 @@
 
 ---
 
-## 5. 执行顺序与工作量
+## 5. 执行顺序与依赖（2026-12-30 二次重排；本节覆盖原 P0–P4 排期）
 
-| 阶段 | 内容 | 预计 | 依赖 |
-|---|---|---|---|
-| P0 | 把现有侧边栏 6 文件改动提交一次（基线） | 2 分钟 | 用户确认 |
-| P1 | 问题 1 第一步（正方形选区 + zoom + UV 子窗口）→ 截图验收；第二步瓦片拼接按需 | 0.5–1 天（+0.5 天可选） | — |
-| P2 | 问题 2（Catmull-Rom + 去噪 + 平滑 + 解析法线 + Uint32 + 并行/防抖/缓存） | 0.5–1 天 | 与 P1 同改 terrainEngine，合并验证 |
-| P3 | 问题 3（z_eff 耦合 + β_ref + 三地标定 + 阈值） | 0.5 天 | 依赖 P2 的光滑/法线结果 |
-| P4 | 问题 4：A、B（必做）+ E/D（选一）+ C/F（可选） | 1–2 天 | 依赖 P2 的坡度统计函数 |
+已完成项的状态以第 0.1 节为准；第 11.6 节有一页版排期表。执行顺序：
 
-每阶段完成后：`cd client && npm test && npm run build` + 无头 Chrome（`--headless=new --enable-unsafe-swiftshader`，CDP 连 3000）实跑截图、运行期 0 异常；把该阶段改动 `git commit` 一次，方便回退（`git revert`）。
+0. **立即（用户本人，不等阶段）**：轮换 `js/config.local.js` 里的 DeepSeek key；用 `git worktree` 检出 `b9cfbbc` 重测阶段 1 改前基线，数据写入 `docs/screenshots/demo-polish/metrics/stage1-baseline.json`。
+1. **先收尾阶段 4**：`feat/fs-calibration` 上 7 个文件验收后提交（同时把桌面 `s4-*.json`、`s4-*.png` 归档到 `docs/screenshots/fs-calibration/`，并顺手归档桌面 `fuji-sat-final-*.png`、`s8-label-*.png` 到对应目录、删桌面副本），再合并进 `main`；**在阶段 4 合并前不开新阶段分支**。
+2. **阶段 10 免费大模型接入**（`feat/llm-provider-fallback`）：server-only，紧随阶段 4，越早验证零计费越好（答辩日余额风险真实存在）。
+3. **阶段 5A 坡体点选 + AB 剖面 + 代表坡角**（`feat/patch-profile`）：只读联动。
+4. **阶段 5B 局部坡体形变**（`feat/patch-deform`）：在 5A 选中态之上驱动那块山体变形；含大模型 beta 指令联动、形变切 riskMap 并在恢复后切回原模式。
+5. **阶段 5C 雨粒子落坡面**（`feat/rain-on-slope`）：高度查询读**当前 mesh**（非 baseline），5B 形变后仍贴地。
+6. **阶段 6 三维植被小树**（`feat/veg-instancing`）：与 5C 同源贴地采样；5B 形变结束/恢复后重新贴地。
+7. **阶段 7 失稳后 FS 曲线冻结**（`fix/fs-freeze-after-failure`）：独立小改。
+8. **阶段 12 对比模式**（`feat/compare-mode`）：**必须在阶段 7 之后**，因为 7 改了失稳后的 FS 序列；12 要动 `proxy.js` command prompt、`commandParser.js`、`llmPanel.js`/`applyDemoCommand`、`demoPanel.js::drawChart` 全链路。
+9. **阶段 9 左侧功能栏浮动可拖动**（`feat/floating-panels`）：**最后做**——容器级 DOM 重构，先做会让 5A/5B/6/12 的侧栏控件返工。（阶段 8 相机边界已完成，不占排期，见第 7 节。）
+10. **阶段 11 安全收尾**（`chore/proxy-security`，限流 + 本地 CORS；key 轮换已在第 0 步完成）+ **阶段 13 模型说明/公式出处面板**（`feat/model-notes-panel`）：答辩前。
+11. 可选：岩层侧壁 AI 分层（未立项）、专题图层（坡度/坡向 shader 模式，可搭 12）；TWI/坡向/2D 边框变色维持暂缓。
 
-## 6. 需要你拍板的点
+**每个阶段的通用纪律（不变）**：独立分支 → 只改本阶段范围 → `cd client && npm test && npm run build` 通过 → 无头 Chrome 实跑截图与运行期 0 异常 → 汇报量化指标（改前/改后）→ 用户验收后才提交、才合并 `main`。每阶段产出按第 10 节归档，作为论文实验章节素材。
 
-1. **问题 1**：只做「对齐修正」（0.5 天，富士山/国外仍偏糊但不再错位），还是连同「瓦片拼接提清晰度」一起做（+0.5 天，国内清晰，国外仍走静态图兜底）？→ **推荐两步都做**。
-2. **问题 2**：我选组合已列在第 2.2 节（不靠提高分面数），确认按此执行？
-3. **问题 4**：方向 A+B 必做；E（2D 地图联动）和 D（点击地形取样）选一个，C（TWI 沟谷汇水）要不要加？→ **推荐 A+B+E+C（若时间紧 C 可砍）**。
-4. **P0**：现有侧边栏 6 个文件的改动是否先提交？（不提交我也继续，只是 diff 会混在一起）
+---
+
+## 6. 已确认点（2026-12-30 用户确认：全部按推荐执行）
+
+1. **阶段 4 的 `k` 默认值**：✅ 确认**默认保持 `0.01`**（按钮保留 0/0.01/0.02 三档作演示对比）；三地初始态在默认 5000 m 选区下主打绿黄，华山仅 0.40%（k=0）/0.17%（k=0.01）临界点，不为好看调绿的结论保留。确认后提交阶段 4。
+2. **阶段 5B 形变幅度**：✅ 确认面板坡角滑杆保持 20°–45°，形变上额外限幅 ±15°，UI 标注「局部坡体形变为教学演示，非实测地形」。
+3. **阶段 6 小树密度上限**：✅ 确认默认候选 **150 棵**、随植被 0–100% 线性显隐（InstancedMesh 下极轻）。
+4. **阶段 9 浮动面板默认布局**：✅ 确认按推荐：左侧 `site` + `demo`，右上 `ai`，`ai` 下方 `view`（默认折叠），`#measurementPanel` 留右下；**移除 `#sidebarResizer`**（面板固定宽 340–360 px）；**接受 `localStorage` 记忆布局**并带「重置布局」按钮。
+5. **阶段 10 免费大模型**：智谱 GLM 的模型 ID 以控制台实际为准（`glm-4.7-flash` 需确认官方 model 名、JSON 模式与免费额度），确认后写入 `.env` 的 `ZHIPU_API_KEY`；DeepSeek 作为兜底保留原 key。
+6. **阶段 12 对比模式**：确认排期在阶段 7 之后；做的话把 `commandParser.js` 的 compare 指令支持一并纳入验收（「如果植被全没了呢」一句话出双曲线）。
 
 ---
 
@@ -229,3 +285,290 @@
 - `npm test` 33/33 通过（原 29 + 新增 4），`npm run build` 通过，浏览器运行期异常 0。
 
 **本地验收**：页面加载后连续向外滚轮，地形最多缩小到约 37% 视口高度即停住、始终完整可见；向内外滚均有边界；右键拖动不会把地形拖丢；切换选区大小/夸张系数后重新生成，边界自动生效。
+
+---
+
+## 8. 新需求整理与归并（2026-12-30 追加：用户的三点新想法）
+
+> 阶段编号与手册（2026-12-30 版）一致：5A/5B/5C → 阶段 6 小树 → 阶段 7 失稳冻结 → 阶段 8 相机边界（已完成，见第 7 节）→ 阶段 9 浮动面板；v3.1 增补的阶段 10/11/12/13 见第 11 节。
+
+用户原话要点 → 归并后的任务（合并相同/相似要求，不重复立项）：
+
+| # | 用户想法（原话摘要） | 归并到 | 与已有任务的关系 | 关键判断 |
+|---|---|---|---|---|
+| ① | 「侧边栏滑坡演示滑块和主视图三维模型脱节，拖坡角三维没变化；能否点选三维里某座山体，从中心切出立体坡面图，拖坡角/边坡参数真改变这一块山体的坡度——AB 剖面相联系」 | **阶段 5A（只读剖面与坡角联动）+ 阶段 5B（局部坡体形变）** | 原手册阶段 5 的 A′（真实坡度→面板坡角）与 D（点击取样）并入 5A；原面板坡角只改 2D 读数的做法被 5B 的局部形变替代（不再是只改数字） | 5A 先做「点选→AB 剖面→自动填坡角」只读链路，5B 再加「拖滑块→该山体真变形」；两步可分别验收、分别回退 |
+| ② | 「单独的三维山体有植被疏密度滑块，可否建几个三维小树，用小树变化体现植被疏密度」 | **阶段 6（新增）：三维植被小树** | 植被滑杆原本已影响 `uSoilC` 根系固土和 2D 剖面小树图标，但三维地表没有可见植被 | 用 InstancedMesh 低多边形树，数量随 `S.veg` 线性变化、贴地；与 5C 共用高度采样；与 5B 解耦（先做全地形，不强制只在选中坡体） |
+| ③ | 「左侧功能栏全部拆成浮动于主三维地形上层的可拖动功能栏，用户自主摆放位置会不会更好」 | **阶段 9（新增）：浮动可拖动面板** | 当前 `#sidebar` 固定 380px 占左侧 + `#sidebarResizer` 拖宽；`index.html` 已有 4 个区块（选址与地形 / 滑坡机理演示 / AI 模拟助手 / 视图细节设置） | 纯 UI 重构，**排最后做**，避免与 5A/5B 的剖面控件、阶段 6 的联动代码反复改 DOM |
+
+**维持暂缓/不做**（避免反复讨论，结论沿用）：TWI 沟谷汇水（DEM 分辨率不足，沟谷多为插值产物）、坡向蒸发耦合（系数主观）、2D 地图选区边框随 FS 变色（非重点）、岩层侧壁 AI 分层（已讨论方案但未立项，列可选后续）。
+
+### 8.1 阶段 5A：坡体点选 + AB 剖面 + 代表坡角（只读联动，合并原 A′/D）
+
+**目标**：在三维地形上点击某一山体/坡面，以该点为中心划出圆形坡体并沿坡向画 **A—B 剖面线**；侧栏剖面图从理想化示意换成**真实地形 A—B 剖面**（含滑动面、饱和水位线、当前坡角）；面板坡角自动填入该坡体拟合坡角，同时显示「该点坡度 / 坡向 / 高程」。此时**不形变地形**。
+
+**交互与数据**：
+
+1. 选点：扩展 `render3d.js::onCanvasClick`（现只更新 `measureHeight`）→ 命中 `terrainMesh` 后记录 `activePatch = { worldPoint, u, v }`（`u,v ∈ [0,1]` 由交点 x/z 反算），测高读数保留。
+2. 坡体范围与 AB 线：半径 `R = 0.15 × size`（面板滑杆 5%–30% 可调），圆内高亮；方向取局部最陡下降方向（梯度 = 中心差分，与 `aSlopeDeg` 同源）；沿该方向 ±R 取 N=64 采样点组成 A→B 折线，地表上方用 `Line`/细管画出并在两端加 `A`/`B` 的 Sprite 标签（复用等高线标注 Sprite 做法，`depthTest:false` 防穿地）。
+3. 剖面采样：新增纯函数模块 `client/js/patchProfile.js`（无 DOM/THREE，可单测）：
+   - `sampleProfile(heights, gridSize, size, centerUV, dirUV, halfLen, N)` → `[{s, elev, latDist}]`（真实高程，不乘 exaggeration；水平距离按选区地面边长 `spans.x/spans.z` 换算成米）；
+   - `fitSlopeDeg(profile)` → 线性回归坡角（度），钳到滑杆范围 20–45；
+   - `mountainP70(slopeDegArr, heights)` → 无选中坡体时的默认代表坡角（高程高于中位数的顶点坡角 P70，即原 A′ 口径），`P90` 作为最陡参考；
+   - `aspectFromGradient(dhdx, dhdz)` → 坡向 8 方位（N/NE/…）文本。
+4. 侧栏剖面图：`demoPanel.js::drawSection` 改造——有 `activePatch` 时按真实剖面折线绘制（横轴为水平距离 m、纵轴为真实高程 m，坐标自适应），叠加：当前坡面拟合直线（显示 `β=xx°`）、红色虚线潜在滑动面、蓝色饱和水位线（`S.m`）、`A`/`B` 端点与「剖面 A—B」标题；无选中时退回现理想化示意（标注「示意图，点击三维地形选择坡体」）。
+5. 面板坡角联动：选中坡体后 `S.beta = fitSlopeDeg(profile)` 并刷新滑块/读数；用户再拖滑杆则该坡体标为「手动 β」，同一选中坡体内不再自动覆盖；**换地形/换选区清除选中态并恢复自动**（自动时取 `mountainP70`，无数据再退回场景默认 `SCENARIOS[scen].beta`）。UI 显示「本区典型坡度 xx°（山地P70）」，与阶段 4 的「面板 FS 为代表坡面读数」说明一致，不改 `uBetaRef`（仍取场景标定坡角）。
+
+**改动文件**：新增 `client/js/patchProfile.js` + `client/test/patchProfile.test.mjs`（并入 `npm test`）；`client/js/render3d.js`（点击选点 + AB 线/圆环/标签绘制，新增 `window.clearPatchSelection()`）；`client/js/demoPanel.js`（剖面真实绘制、坡角自动填充、选中态事件）；`client/index.html`（面板新增选中信息行 + 半径滑杆 + 「清除选中」按钮）。
+
+**验收**：三地（泰山/华山/富士山）各点选 1 个山坡与 1 个平原点：剖面形状与 3D 视觉一致（山顶点高、谷底低）；显示坡度与 `aSlopeDeg` 插值误差 < 1°；自动坡度三地分别落在 20–45° 内且各不相同；换地形后选中态被清除、坡角回到新地区 P70。
+
+**论文数据**：三地选中点 `{lon, lat, elev, slopeDeg, aspect, fitBeta, p70, p90, profilePoints}` JSON；选中前后剖面画面对比截图。
+
+### 8.2 阶段 5B：局部坡体形变（拖动坡角滑块 → 选中山体真实变陡/变缓）
+
+**目标**：在 5A 选中态基础上，拖动面板「坡角」滑杆时，圆形坡体（半径 R、权重平滑过渡）内的三维网格真的按目标坡角倾斜变形，区域内 `aSlopeDeg` 与法线同步重算 → 3D FS 着色、AB 剖面、面板 FS 曲线与 `FS<1 面积占比` 一起变化；圆外顶点不动；有「恢复原始地形」还原。**这是对「拖坡角三维没变化」的正面解决**。
+
+**数据与算法**：
+
+1. 基线快照：地形生成完成时保存 `baseline = { positions: Float32Array(副本), slopeDeg: Float32Array(副本), heights, minH, maxH }`（挂在 `window.terrainBaseline`，随地形重建刷新）。
+2. 新增纯函数模块 `client/js/slopePatch.js`：
+   - `deformPatch({ baselinePositions, baselineSlopeDeg, gridSize, size, spans, exaggeration, centerUV, radiusMeters, origBetaDeg, targetBetaDeg, maxDeltaDeg=15 })` → `{ positions, slopeDeg, changedVertices, maxDeltaH, volumeDeltaM3, fitBetaAfter }`；
+   - 局部坐标：以圆心为原点，坡向单位向量 `t`（梯度下降方向），顶点沿坡向投影 `s`，影响权重 `w(d)=1−smoothstep(0,1,d/R)`；高度调整 `Δh = w(d)·(tanβ_target − tanβ_orig)·s`（`s` 为沿坡向坐标，乘 exaggeration 前用真实米），`targetBetaDeg` 先夹到 `[orig−15, orig+15]` 且 `[12, 60]`，`|Δh|` 超过 `0.25×(maxH−minH)` 时整块钳制；圆边 `w=0` 与原地形无缝；圆内重算 `slopeDeg`（中心差分 + 地面间距，与 `terrainField` 同公式）与法线，`fitBetaAfter` 用 5A 同一 `fitSlopeDeg` 对变形后剖面重拟合。
+   - 不变量：`targetBetaDeg === origBetaDeg` 时 `positions` 与基线逐字节相等（单测）。
+3. 应用链路：`demoBeta` 滑块 `input`（50ms 防抖）→ `deformPatch` → 写回 `terrainMesh.geometry.attributes.position/aSlopeDeg/normal` 并 `needsUpdate=true`、`computeBoundingSphere()`；`applyDemoUniforms()` 与 `updateFsStatsReadout()` 重新统计；剖面图重画；**不回写 DEM 缓存、不改 `fetchedElevationGrid`**；切换选区/网格精度/夸张系数/重建地形 → 丢弃变形、重置 `S.beta`、清空选中态。
+4. 恢复：面板「恢复原始地形」按钮把 baseline 写回并还原 `S.beta`；再点其他山体则切换到新坡体（当前变形先恢复原状）。
+5. 标注与限制：`index.html` 状态行「已选坡体：中心(经, 纬) · 半径 xx m · 原始 β xx° → 当前 β xx°」，并注明「局部坡体形变为教学演示，非实测地形」；形变只在 CPU 网格上，不触碰坡体圆外的顶点、侧壁（`buildTerrainSidesAndBottom` 不改，允许侧壁与变形后地表有 ≤ 数米缝隙，也可在变形后重建侧壁，按验收视觉决定）。
+5b. **卫星贴图口径（v3.1 修正）**：卫星纹理 UV 挂在网格 `vUv` 上，形变只改顶点 y，所以贴图不会整体错位，而是**在形变圆域内沿坡向被纵向拉伸**（坡越陡纹理拉得越长），不再对应真实卫片比例；因此**进入形变时自动切到 `riskMap`（FS 风险图）显示**，并记住用户原来的贴图模式，**恢复原始地形时切回原模式**（默认仍是 `satelliteFs`，不破坏阶段 2 的默认）。留档截图注明「形变演示，riskMap 模式」。
+5c. **大模型指令联动**：`window.applyDemoCommand(cmd)`（`demoPanel.js`）收到 `beta` 变化且当前存在选中坡体时，同步触发行变（让「把这块坡变陡」类指令成立）；无选中坡体时只改面板读数不形变。`beta` 仍受滑杆 20–45° 与形变 ±15° 双重钳制。
+6. 相机边界：形变后 `minH/maxH` 可能变化；因形变幅度限幅且相机边界基于选区尺寸为主尺度，直接沿用 `updateViewportBounds` 的参数即可（不做额外处理，若夹角被裁再调用一次）。
+
+**改动文件**：新增 `client/js/slopePatch.js` + `client/test/slopePatch.test.mjs`；`client/js/main.js`（保存 baseline、暴露 `window.terrainBaseline`）；`client/js/render3d.js`（选中坡体标记与 A—B 线跟随变形更新）；`client/js/demoPanel.js`（滑块驱动形变、恢复按钮、状态行）；`client/index.html`（状态行与恢复按钮）。
+
+**验收**：选中华山一个坡面，原始 β≈32°，把面板坡角从 32° 拖到 45°：该圆内肉眼可见变陡、`aSlopeDeg` 均值从 ~32° 升到 ~44°（误差 ≤ 2°）、FS<1 占比同步上升（记录改前/改后）；拖回 32° 时几何与 baseline 一致（≤ 1e-4 相对误差）；圆外 300 个顶点坐标最大变化 = 0；点「恢复原始地形」网格完全还原且贴图模式回到进入前的值（默认 `satelliteFs`）；进入形变时自动切 `riskMap`；在 AI 助手输入「把这块坡变陡 5 度」有选中坡体时触发形变、无选中时只改面板；切地形后无残留变形。`npm test` 全过、构建通过。
+
+**论文数据**：三地 × 3 个目标坡角（orig−10 / orig / orig+10）× 三档 k 的 `{origBeta, targetBeta, fitBetaAfter, changedVertices, volumeDeltaM3, fsFailRatioBefore, fsFailRatioAfter}` JSON；每个 case 改前/改后截图；「形态改变 → 安全系数下降」曲线可直接作图。
+
+### 8.3 阶段 5C：降雨粒子落到坡面（原手册阶段 5 之 B，保留）
+
+- 现状 `client/js/rainSystem.js` 粒子在包围盒 `(±halfSize, 50~heightRange, ±halfSize)` 均匀随机，不认地表。
+- 方案：地形生成后保存可查询的高度网格（复用 5A/5B 的高度数组，按 `(u,v)` 双线性查询即可，不必每帧逐粒子插值，可在粒子重生时查一次）；**高度查询必须读当前 `terrainMesh` 的实时顶点高度（而非 baseline 快照）**，确保 5B 局部形变后粒子仍贴在变形后的坡面上（v3.1 §3.2）；粒子初始与着地重生时 `y = 地面高 + 余量`，`x/z` 限在地形范围内；粒子数/速度随 `S.rainRate` 分档（0/8/25/60 肉眼可分）。
+- 改动文件：`client/js/rainSystem.js`、`client/js/main.js`（传高度查询函数）、`client/js/demoPanel.js`（雨强联动已有 `setIntensity` 保留并校核）。
+- 验收：抽 100 个粒子 y ≥ 对应地表高比例 = 100%；雨强 0 无粒子；三档密度/速度肉眼可分；播完雨停粒子消失。
+
+### 8.4 阶段 6（新增）：三维植被小树（用户想法②）
+
+**目标**：植被滑杆从「只改 `uSoilC` 和 2D 小树图标」变成「三维地表上真的长出一片随覆盖率增减的低多边形树」。
+
+**方案**：
+
+1. 新增 `client/js/vegetation3d.js`：
+   - 纯函数 `sampleTreeSites({ gridSize, size, maxCount })`：在网格内按低差异序列（如 Halton/黄金角螺旋 + 抖动）选 `maxCount=150` 个 `(u,v)` 候选点，返回 `[{u,v,x,z,scale,rotY}]`；渲染时 `y = 地表高 × exaggeration`（从 mesh `position` 取，避免重算）；按坡度剔除极陡壁（`aSlopeDeg > 50°` 不长树，更真实）；可单测：所有点 y 等于对应高程、数量随 `veg` 线性。
+   - 渲染：一个 `InstancedMesh`（合并树干圆柱 + 树冠圆锥的 BufferGeometry，用顶点色区分棕/绿；`material = MeshLambertMaterial({vertexColors:true})`）或两个 InstancedMesh（draw call≤2）；树高约 `0.035×size`、树冠半径约 `0.018×size`；`frustumCulled=false` 或按包围球；`mesh.raycast = () => {}` 不挡地形点击；`depthWrite=true` 正常写深度。
+   - 接口：`window.initVegetation3D(scene)`、`window.rebuildVegetation3D(terrainMesh, exaggeration)`（地形重建后重算站点）、`window.setVegetation3D(vegPct)`（只改 `instancedMesh.count = Math.round(maxCount * clamp(veg/100,0,1))`，零重建，单帧内生效）。
+   - **形变后重贴地（v3.1 §3.2）**：树高 y 取自当前 `terrainMesh` 顶点高度；5B 局部形变结束（滑块松开/防抖结束）与「恢复原始地形」后调用 `rebuildVegetation3D`（或仅更新受影响实例矩阵），保证树不悬空不埋地。
+   - 可选开关「仅选中坡体长树」（v3.1 §3.2，答辩植被剧情聚焦更强，不阻塞、先不做）。
+2. 联动：`demoPanel.js::render` 调 `window.setVegetation3D?.(S.veg)`（值变化时才调也可）；`main.js` 地形生成后调 `rebuildVegetation3D`；`demoPanel.js` 在 5B 形变结束时触发 `window.refreshVegetation3D?.()`。
+3. 可选（先不做，标为加分项）：失稳后（`tNow ≥ failT`）选中坡体内的树倾斜/倒伏以示意植被破坏；植被清零（veg=0）时树 `count=0` 与面板「植被全没了」剧情视觉一致。
+
+**改动文件**：新增 `client/js/vegetation3d.js` + `client/test/vegetation3d.test.mjs`（测试纯函数部分）；`client/js/main.js`（初始化/重建）；`client/js/demoPanel.js`（密度联动）；`client/index.html`（不改 DOM id，必要时只加一句图例说明）。
+
+**验收**：植被滑杆 0/30/60/100 四档截图，可见树数分别约为 0/45/90/150 且全部贴地（抽 20 棵 y 偏差 = 0）；拖滑杆瞬时生效不卡顿（更新耗时 < 1 ms，帧率 ≥ 50 fps）；360° 旋转相机树不悬空；点击地形不被树挡住；5B 形变后再抽取 20 棵验证 y 与新地表偏差 = 0。
+
+**论文数据**：四档截图；`metrics` JSON：`{vegPct, expectedCount, actualCount, groundErrorMax, updateMs, fps, drawCalls}`。
+
+### 8.5 阶段 9（新增）：左侧功能栏拆为可拖动浮动面板（用户想法③）
+
+**现状**：`#appContainer{display:flex}` + `#sidebar{width:380px;overflow-y:auto}` + `#sidebarResizer`，3D 视口被固定挤占左侧 380px；4 个区块（选址与地形 / 滑坡机理演示 / AI 模拟助手 / 视图细节设置）都是 sidebar 内子节点，折叠用 `toggleMenu()`。
+
+**目标**：三维视口铺满全屏；4 个区块变成可自由拖动、折叠、可记忆位置的半透明浮动卡片，悬在 3D 上层；提供「重置布局」；小屏回退为抽屉。**只改布局与交互，不改现有深色配色和控件样式**（v3.1 §3.3 已确认：配色改版方案否决删除，B/C 配色一并不要）。
+
+**方案**：
+
+1. **结构（`index.html`）**：`#sidebar` 改为 `position:fixed; inset:0; width:auto; background:none; padding:0; pointer-events:none; overflow:visible;`（保留 id，内部不再做整列滚动）；4 个 `.collapsible-menu` 加统一类 `floating-panel` 并挂 `data-panel="site|demo|ai|view"`；每个面板头部统一为 `.panel-header`（标题 + 折叠按钮 + 拖动手柄图标）；`#sidebarResizer` 移除；页面左下或顶部加轻量按钮「重置面板布局」。
+2. **默认位置（CSS 变量 `--px/--py` 或 left/top，面板宽 340–360px）**：
+   - `site`（选址与地形）：左上 `left:16px; top:16px`；
+   - `demo`（滑坡机理演示）：`site` 下方 `left:16px; top: 430px`，高度超出时面板 `max-height: calc(100vh - 40px); overflow-y:auto`；
+   - `ai`（AI 模拟助手）：右上 `right:16px; top:16px`；
+   - `view`（视图细节设置）：右上、AI 下方（默认折叠，`top: 330px`）；
+   - `#measurementPanel`（局部区域概况）维持右下（已是绝对定位 info-panel），不改。
+3. **拖动与记忆（新增 `client/js/panelLayout.js`）**：
+   - 纯逻辑函数：`clampPanelPosition(x, y, w, h, vw, vh)`（至少保留标题栏 60×28px 在视口内）、`serializeLayout(panels)`/`deserializeLayout(json, version)`（schema `{v:1, panels:{site:{x,y,collapsed},...}}`）——可单测；
+   - 事件：`.panel-header` `pointerdown` → `setPointerCapture` → `pointermove` 更新位置 → `pointerup` 存 `localStorage`；`pointerdown` 阻止默认与冒泡（OrbitControls 绑定在 `renderer.domElement`，面板在其上层不冒泡到 canvas，本就不会触发，仍显式 `stopPropagation` 更稳）；折叠状态变化也写 `localStorage`；双击标题栏复位该面板；点「重置布局」清 `localStorage` 并回默认。
+   - 面板 `z-index`：`pointerdown` 时设置 `zIndex = ++maxZ`，当前激活面板位于最上层。
+4. **兼容细节**：
+   - `toggleMenu(headerEl)` 保留（只切 `active` 类，CSS 沿用现有 `.menu-content`/`.active` 显隐），折叠后同步写 `collapsed` 状态；
+   - `#leafletMap` 位于浮动面板内：面板首帧定位完成后调 `window.mapInstance?.invalidateSize()`（`map2d.js` 若没暴露实例需补 `window.mapInstance = map`）；
+   - 面板拖动中不会让 3D 画布触发 `click` 测高：面板本身覆盖画布时 `click` 事件目标为面板而非 canvas，无需额外处理；
+   - 窄屏（`@media (max-width: 900px)`）：面板改为底部可滚动抽屉或固定全宽底栏，不做自由拖动，保证手机/小窗口可用；
+   - `demoSection`/`demoChart` canvas 的 `width/height` 属性保持 640/400、300 逻辑像素，CSS `w-full` 自适应（面板固定宽，不做 resize handle，避免拉宽后 canvas 拉伸模糊）。
+5. **改动文件**：`client/index.html`、`client/css/style.css`、新增 `client/js/panelLayout.js` + `client/test/panelLayout.test.mjs`、`client/js/main.js`（引入 `panelLayout.js` 并初始化、暴露 `mapInstance`）、`client/js/map2d.js`（暴露 `mapInstance` 供 `invalidateSize`）。
+
+**验收**：4 个面板均可用鼠标拖动、折叠、展开；刷新后位置/折叠状态恢复；点「重置布局」回默认；拖动期间相机不旋转、小地图正常；3D 视口可视面积从固定 380px 挤压后的 ≈ 视口宽度−380 变为 100%（截图对比）；`npm test` 全过（clamp/serialize 逻辑有单测）。
+
+**论文数据**：默认布局 vs 拖开后截图；`{viewport3DWidthRatioBefore, After, dragFrameMs, panelsCount}` JSON。
+
+### 8.6 技术风险与边界（先写在计划里，避免返工）
+
+| 风险 | 影响 | 对策 |
+|---|---|---|
+| 局部形变造成地表与侧壁缝隙 | 斜视可见 ~数米缝 | 形变限幅 ±15° 且权重边界 w=0；验收时若明显，再在形变后调用 `buildTerrainSidesAndBottom` 重建侧壁（不改其接口） |
+| 形变后 `minH/maxH` 与等高线标注不匹配 | 等高线/Sprite 偏移 | 形变幅度受限，先沿用现有标注；若穿地则触发一次等值线重算（`renderContourLabels` 已有） |
+| 树挡 3D 点击/射线 | 测高与 5A 选点失效 | `instancedMesh.raycast = () => {}`；Raycaster 只测 `terrainMesh` |
+| 浮动面板 `position:fixed` 与 Leaflet/Three 尺寸 | 小地图灰块、canvas 模糊 | 面板宽度固定、`invalidateSize()`、canvas 逻辑像素固定 CSS 缩放；3D 视口铺满后 `onWindowResize` 已有处理 |
+| 阶段 4 未提交 + 新阶段并行 | diff 混叠、回退困难 | 先验收提交阶段 4 并合并 main，再切各阶段分支（第 5 节顺序） |
+| 冗余旧代码（`render3d.js` 还留有旧版 `loadSatelliteTexture` 与旧 `generate3DTerrain` 片段，`main.js` 的 `window.generate3DTerrain` 覆盖后已成死代码） | 5A 改 `onCanvasClick`/5B 改 mesh 时容易改错位置 | 5A/5B 开工前先确认实际生效链路是 `main.js`（符号搜索确认无引用后再决定是否顺手删除死代码，单独一次 commit） |
+
+---
+
+## 9. 未完成任务排序、依赖与分支（一页看清；2026-12-30 二次更新）
+
+```
+[立即] 轮换 DeepSeek key（js/config.local.js）+ git worktree b9cfbbc 复测阶段1改前基线
+   │
+阶段4 验收提交 (feat/fs-calibration) + 归档桌面 s4/s8/fuji-sat 截图
+   └─► 阶段10 免费大模型 GLM主+DeepSeek兜底 (feat/llm-provider-fallback)   ← server-only，紧随 4
+          └─► 5A 坡体点选+AB剖面+代表坡角 (feat/patch-profile)          ← 用户想法① 前半，合并原 A′/D
+                 └─► 5B 局部坡体形变 (feat/patch-deform)                 ← 用户想法① 核心，含 LLM 指令联动
+                        └─► 5C 雨粒子落坡面 (feat/rain-on-slope)          ← 原 B（读当前 mesh 高度）
+                               └─► 阶段6 三维植被小树 (feat/veg-instancing) ← 用户想法②（形变后重贴地）
+                                      └─► 阶段7 失稳冻结 (fix/fs-freeze-after-failure)
+                                             └─► 阶段12 对比模式双曲线 (feat/compare-mode)  ← 必须在 7 之后
+                                                    └─► 阶段9 浮动面板 (feat/floating-panels) ← 用户想法③，最后做
+                                                           └─► 阶段11 安全收尾 (chore/proxy-security) + 阶段13 模型说明面板 (feat/model-notes-panel) ← 答辩前
+可选：岩层侧壁 AI 分层（未立项）、专题图层（坡度/坡向 shader 模式）
+```
+
+**执行顺序表（编号与执行序不同，按此表为准）**：
+
+| 执行序 | 阶段 | 分支 | 前置 |
+|---|---|---|---|
+| 0 | 立即项（key 轮换 + 阶段 1 基线复测） | — | 无 |
+| 1 | 4 验收提交 + 归档 | `feat/fs-calibration`（既有） | 用户验收 |
+| 2 | 10 免费大模型 | `feat/llm-provider-fallback` | 4 合并 main |
+| 3 | 5A | `feat/patch-profile` | 同上 |
+| 4 | 5B | `feat/patch-deform` | 5A |
+| 5 | 5C | `feat/rain-on-slope` | 5B 高度查询 |
+| 6 | 6 植被小树 | `feat/veg-instancing` | 5C 同源采样 |
+| 7 | 7 失稳冻结 | `fix/fs-freeze-after-failure` | 独立 |
+| 8 | 12 对比模式 | `feat/compare-mode` | **阶段 7** |
+| 9 | 9 浮动面板 | `feat/floating-panels` | 5A–6、12 的侧栏控件已完成 |
+| 10 | 11 限流/CORS + 13 公式面板 | `chore/proxy-security`、`feat/model-notes-panel` | 答辩前 |
+
+- **为什么 10 紧跟 4**：`server/src/routes/proxy.js` 目前是 DeepSeek 单供应商直连、无鉴权无限流；答辩当天余额/欠费是真实风险，且 10 只改 server + `.env`，与任何前端阶段零冲突，越早验证零计费越好（v3.1 §2.1 原写“越早越好”但排在第 7 位，本表已改正）。
+- **为什么 12 必须在 7 之后**：阶段 7 改 `simulateSlope` 失稳后的 FS 序列（冻结），12 的双曲线依赖最终序列；反过来做要返工。
+- **为什么 9 最后**：容器级重构（4 个区块变 `floating-panel`），若早做，5A/5B/6/12 的侧栏控件都要重排。
+- **为什么 key 轮换是立即项而不是阶段 11**：公开仓库的旧提交里确实存在过 key（`537a53c 修复api泄露` 之前 `js/config.js` 里的旧 key），删文件不会从 git 历史消失；本机还有 `.env` 当前 key 与无引用的 `js/config.local.js` 旧 key。轮换 5 分钟即可，不该等答辩前。
+- **每阶段开工前**：从最新 `main` 切独立分支；先读本计划对应小节与手册对应阶段提示词；只改本阶段范围；`cd client && npm test && npm run build`；无头 Chrome 实测截图与指标；汇报后等用户验收再 commit。
+
+---
+
+## 10. 论文实验数据留档规范（为论文实验章节统一口径）
+
+从现在起每个阶段完成时按以下规范归档，**不要只把截图留在个人桌面**：
+
+1. **目录**：`docs/screenshots/<阶段名>/`（如 `docs/screenshots/fs-calibration/`、`docs/screenshots/patch-profile/`、`docs/screenshots/patch-deform/`、`docs/screenshots/veg-instancing/`、`docs/screenshots/floating-panels/`），每个目录包含：`before-*.png`、`after-*.png`（每个地区/档位各一张，命名带 site/参数）、`metrics/*.json`（原始数值）、`README.md`（目的、统一参数、一句结论、对应 commit）。
+2. **统一实验参数（三地对比口径）**：选区平面范围 `meshSize=5000`、`gridSize=128`、`exaggeration=1.5`、默认场景 `residual`（残积土）、贴图方式按阶段需要（FS 图用 `riskMap`，卫星对比用 `satelliteFs`）；统一斜视机位：距离 9000、方向 `(0.72, 0.78, 1.0)` 归一化、`target=(0, (minH+maxH)×0.45, 0)`；三地坐标：泰山 `(117.10, 36.25)`、华山 `(110.0833, 34.4833)`、富士山 `(138.7275, 35.3606)`。
+3. **各阶段必须留存的量化指标**（JSON 顶层必须写 `phase`、`gitCommit`、`date`、`params`，并追加环境字段 `nodeVersion`、`browserVersion`、`offlineOrFallback`（是否离线/降级模式）、`demSource`（截图时 DEM 来自 Terrarium 还是回退源）；v3.1 §4 补强）：
+
+| 阶段 | 指标 | 已有 / 待采集 |
+|---|---|---|
+| 阶段 1 坡度尺度 | 三地初始 `FS<1` 顶点面积占比（改前/改后）、`aSlopeDeg` P50/P90/P99 | 改前数据：**用 `git worktree` 检出 `b9cfbbc` 重跑同一测量脚本**得可复现基线，写入 `docs/screenshots/demo-polish/metrics/stage1-baseline.json`（不凭记忆）；改后已有（阶段 4 预检在 `s4-experiment-results.json`） |
+| 阶段 2 卫星对齐 | 地标（富士山顶雪顶/河口湖、泰山主峰）对齐偏差像素、是否镜像 | 已有截图（`Desktop\65sgq\fuji-sat-final-*.png`），待归档 |
+| 阶段 3 地形光滑 | 重建耗时（DEM/几何/总计）、高程峰值、改前/改后截图 | `docs/screenshots/demo-polish/metrics/stage3-{baseline,after}.json` |
+| 阶段 4 FS 标定 | 三地 × k(0/0.01/0.02) × 时段(初始/12h/22h) 的 `FS<1` 占比、minFs；基岩掩膜影响（1600m 选区） | `C:\Users\qi\Desktop\65sgq\s4-experiment-results.json`、`s4-bedrock-check.json` + `s4-*.png`（**待验收后归档到 `docs/screenshots/fs-calibration/`**） |
+| 相机边界 | 最远视距、地形占视口高度比、远裁剪面 | `docs/screenshots/demo-polish/metrics/camera-bounds-after.json` |
+| 等高线标注 | 改前（方框遮字/穿地闪烁）/改后（透明描边+遮挡淡出）截图 | `Desktop\65sgq\s8-label-*.png`，待归档 |
+| 阶段 5A 坡体剖面 | 三地选中点 `{elev, slopeDeg, aspect, fitBeta, p70, p90, profileLength}`、剖面 64 点高程 | 待采集 |
+| 阶段 5B 局部形变 | 三地 × 目标坡角(orig∓10°) × k 三档：`fitBetaAfter`、`changedVertices`、`volumeDeltaM3`、`FS<1` 占比改前/改后、圆外顶点最大位移（应为 0） | 待采集 |
+| 阶段 5C 雨粒子 | 雨强 0/8/25/60 的粒子数、贴地率（y≥地表 100%）、帧率 | 待采集 |
+| 阶段 6 植被小树 | veg 0/30/60/100 的 `actualCount`、`groundErrorMax`、`updateMs`、`drawCalls`、fps | 待采集 |
+| 阶段 7 失稳冻结 | failT、失稳后 `max|fs(t)−fs(failT)|`（应=0）、小雨场景雨停后 FS 回升值（应 >0） | 待采集 |
+| 阶段 9 浮动面板 | 3D 视口宽度占比（改前 ≈ `(W−380)/W`，改后 100%）、拖拽帧耗时、面板数 4、布局记忆命中 | 待采集 |
+| 阶段 10 免费大模型 | 三条答辩指令日志 `provider=zhipu`、智谱控制台计费=0；改错 key 自动切 DeepSeek；断网走本地规则；可选 50 条指令字段级解析准确率 GLM vs DeepSeek（需固定标注集：指令文本 + 期望字段） | 待采集 |
+| 阶段 11 安全收尾 | 限流触发阈值与 429 返回、CORS 仅 localhost 验证、key 轮换记录（时间，不写 key） | 待采集 |
+| 阶段 12 对比模式 | 两组方案 `{params, fsCurve, failT}` 双曲线图、「无植被 vs 有植被」失稳时刻差 | 待采集 |
+| 阶段 13 公式面板 | 界面截图 + 出处清单（可核查文献，不编造）、教学约定标注 | 待采集 |
+
+4. **写作口径**：论文「实验与结果」一节按「同一指标改前 → 改后 → 提升幅度」写，指标来自上表 JSON，不凭截图目测；截图只作定性佐证（并在图注写明统一参数与机位）。
+5. **归档前自查**：截图必须是**加载遮罩关闭后**的画面（无半透明遮罩）；JSON 中不得含 token 等敏感信息。
+
+---
+
+## 11. 修订补充（v3.1 审查并入版，2026-12-30）
+
+> 来源：用户提交的《计划书 v3.1 修订补充（2026-12-30 豆包审查）》；已对照仓库逐条核对事实后按审查修正意见并入本节（排期矛盾已统一、阶段 11 事实已核、对比模式工作量已补全、5B 贴图表述已改精确）。**本节为最终口径，与第 5、9 节一致。**
+
+### 11.1 阶段 10：免费大模型接入（执行序 2，`feat/llm-provider-fallback`）
+
+> **2026-12-30 实际落地更新**：主供应商已确定为**腾讯云 TokenHub 混元**（OpenAI 兼容接口 `https://tokenhub.tencentmaas.com/v1/chat/completions`，模型 `hy4-flash`，env `HUNYUAN_API_KEY` / `HUNYUAN_BASE_URL` / `HUNYUAN_MODEL`），DeepSeek 作为兜底（已实现 `server/src/services/llmService.js` 多供应商顺序调用 + 400 去 `response_format` 重试 + 超时；新增 `server/test/llmService.test.mjs` 9 条，`npm test` 20/20 通过；实测 `/api/proxy/ai` 返回 `provider=hunyuan model=hy4-flash`）。尚未提交，验收后按分支 `feat/hunyuan-llm` 提交。原“智谱 GLM”方案仅作备选保留。
+
+- **现状（已核实）**：`server/src/routes/proxy.js` 为 DeepSeek 单供应商直连 `https://api.deepseek.com/chat/completions`，`model:'deepseek-chat'`，`response_format:{type:'json_object'}`，systemPrompts 覆盖 `geo/eco/command/explain`；仅 `router.post('/ai')`，无鉴权限流。`server/src/config/index.js` 读 `process.env.DEEPSEEK_API_KEY / TDT_TK / PORT`，`dotenv.config({path: root/.env})`。
+- **目标链路**：智谱 GLM 免费模型为主 → DeepSeek 兜底 → 前端本地规则最后兜底。只改 `server/src/routes/proxy.js`、`server/src/config/index.js`（如有需要）与 `.env`，**不碰 3D 与 DOM**。
+- **实现要点**：
+  1. provider 抽象 `chatWithFallback(messages, opts)`：1) 智谱（`ZHIPU_API_KEY`，模型 ID 以智谱控制台实际 model 名为准，如 `glm-4.7-flash`；先确认该模型支持 `response_format` JSON 模式与免费额度/限流）；2) 超时/401/限流/欠费/非 JSON → 自动切 DeepSeek（保留现有 key 与原逻辑）；3) 仍失败 → 返回 `{ fallback: true, error }`，前端走现有本地规则解析。
+  2. 记录日志字段 `provider`（`zhipu`/`deepseek`/`local`），**不打印 key 与全文**。
+  3. 服务层可 mock `fetch` 的单测（新增 `server/test/` 或 `server/src/routes/proxy.test.mjs`，按现有 server 测试器具接入；若 server 无测试运行器则用 node:test）。
+  4. 关键超时：单 provider 超时 12–15 s，预留总超时 25 s 内，避免答辩卡顿。
+- **验收**：三条答辩指令（选地区/改参数/问原理）日志显示 `provider=zhipu` 且智谱控制台计费为 0；故意改错智谱 key → 自动切 DeepSeek 成功；断网 → 走本地规则仍可出结果；`npm test`（client + server 若有）通过、`npm run build` 通过。
+- **论文数据**：可选 50 条自然语言指令字段级解析准确率对比（GLM vs DeepSeek），**先定固定标注集**（指令文本 + 期望字段 + 判定口径），否则不可复现；记录到第 10 节规范目录。
+
+### 11.2 阶段 11：安全收尾（执行序 10，`chore/proxy-security`）+ 立即项
+
+**立即项（不等任何阶段，用户本人做，约 5 分钟）**：
+
+1. **轮换 DeepSeek key**：原因与步骤已核实——**git 历史中存在曾提交进 `js/config.js` 的旧 key（`537a53c 修复api泄露` 之前）**，公开仓库克隆者可从历史取出；本机根目录 `.env` 是当前生效 key；未入库的 `js/config.local.js` 含无代码引用的旧 key。做法：DeepSeek 控制台删除旧 key → 新建 key 写入根目录 `.env` 的 `DEEPSEEK_API_KEY` → 删除 `js/config.local.js`。文档不写 key 内容。
+2. **复测阶段 1 改前基线**：用 `git worktree add ../tas-baseline b9cfbbc` 检出阶段 1 之前的版本，装依赖后跑同一套三地测量脚本，得出可复现的「改前 FS<1 占比」写入 `docs/screenshots/demo-polish/metrics/stage1-baseline.json`（不要凭记忆填数）。
+
+**阶段 11 本体（答辩前，在阶段 9 之后做）**：
+
+- `/api/proxy/ai` 加基于 IP 的简单限流（如 30 req/min/IP，超限 429）+ CORS 只允许 `http://localhost:*` / `127.0.0.1:*`（前端内嵌共享 token 防不住刷，本地演示按 IP 限流更实际）。
+- 验收：限流阈值触发返回 429；仅 localhost CORS；key 轮换记录（只记时间不记 key）。
+- 不再重复“轮换 key”（已在立即项完成）。
+
+### 11.3 阶段 12：对比模式（执行序 8，`feat/compare-mode`，**必须排在阶段 7 之后**）
+
+- **目标**：回答「如果植被全没了呢」这类问题——保存方案 A（有植被）与方案 B（无植被）两次 run 的 `{params, fsCurve, failT}`，曲线图双线叠加并显示失稳时刻差。
+- **现状（已核实）**：`docs/superpowers/specs/2026-12-27-landslide-demo-design.md` 第 106/111 行 command schema 有 `"compare": null` 字段，142/167 行为二期候选；但 `server/src/routes/proxy.js` 的 command 系统提示词与 `client/js/commandParser.js` 目前**都没有 compare 支持**（已 grep 确认），`demoPanel.js::drawChart` 是单曲线单 series。
+- **全链路改动（比“保存两次 run 画双线”多 3 处）**：
+  1. `proxy.js` command prompt 增 `compare` 输出约束（第二组参数 schema 与校验）；
+  2. `commandParser.js` 识别对比类自然语言指令（「如果…会怎样/对比/没有植被」），校验并输出第二组参数；
+  3. `llmPanel.js` → `window.applyDemoCommand(cmd)` 接入 compare 分支；
+  4. `demoPanel.js` 保存两次 run 的 `{params, fsCurve, failT}`，`drawChart` 支持双 series 叠加与图例、失稳时刻标注；3D 不动。
+- **验收**：「如果植被全没了呢」→ 同一坐标系出两条 FS 曲线（蓝/橙），标注各自 failT 与差值；与分别手动跑两遍结果一致；`npm test`、`npm run build` 通过。
+- **论文数据**：双曲线图截图 + `{a:{params,failT}, b:{params,failT}, deltaFailT}` JSON。
+- 可选搭车：专题图层（坡度/坡向 shader 模式，`aSlopeDeg` 现成、成本低）。
+
+### 11.4 阶段 13：模型说明 / 公式出处面板（执行序 10，`feat/model-notes-panel`，答辩前）
+
+- **内容**：无限边坡安全系数公式及**可核查经典出处**（如 Taylor 1948、Skempton & DeLory 1957 或通用土力学教材；不要编文献）；场景参数为教学典型量级；模糊映射表（如「暴雨≈25 mm/h」**注明是教学约定，非气象标准**）；「本系统为教学演示，非工程预测」边界声明。
+- **做法**：参考 geo-sandbox 的「公式与出处」单一真源做法（**只借想法不抄代码**，其许可证含 NO CLAUDE 条款）；面板为静态信息面板，不改模型计算。
+- **验收**：面板可见公式、出处、映射表与边界声明；截图留档。
+
+### 11.5 已有阶段补充细节（已改写进 8.2 / 8.3 / 8.4 / 8.5）
+
+- **5B 形变科学口径**：明确是「代表坡面的等效倾斜演示」非实测地形；卫星纹理 UV 随网格，形变只作用于顶点 y → **纹理在形变区沿坡向被纵向拉伸**（不是整体错位）；进入形变自动切 `riskMap` 并记住原模式，恢复后切回原模式（默认仍 `satelliteFs`）；形变截图注明 riskMap 模式。
+- **5B 大模型联动**：`applyDemoCommand` 收到 `beta` 且存在选中坡体 → 同步触发形变；无选中只改面板。
+- **5C / 阶段 6 读当前 mesh**：雨粒子与树的 y 取**当前 `terrainMesh` 顶点高度**而非 baseline；5B 形变结束/恢复后调用 `rebuildVegetation3D` 重贴地；阶段 6 可选「仅选中坡体长树」开关（不阻塞）。
+- **阶段 9 只改布局**：测绘风配色改版已否决删除（v3.1 §3.3 已确认），只做全屏 3D + 4 个可拖动折叠面板 + 布局记忆/重置，不动配色与控件样式。
+- **编号**：不改编号（手册已引用）；执行顺序以第 9 节执行顺序表与 11.6 为准。
+
+### 11.6 修订后总排期表（一页，与第 5/9 节一致）
+
+| 执行序 | 阶段 | 状态 | 分支 | 前置/说明 |
+|---|---|---|---|---|
+| 0 | 立即项：key 轮换 + 阶段 1 改前基线复测 | ⬜ 用户本人 | — | 5 分钟；worktree 检出 `b9cfbbc` |
+| 1 | 阶段 4 FS 标定 | 🟡 待验收提交 | `feat/fs-calibration` | 验收后归档 `s4-*` 到 `docs/screenshots/fs-calibration/` 并合并 main |
+| 2 | 阶段 10 免费大模型 | ⬜ | `feat/llm-provider-fallback` | server-only，紧随 4，先验证零计费 |
+| 3 | 阶段 5A 坡体剖面 | ⬜ | `feat/patch-profile` | 只读联动 |
+| 4 | 阶段 5B 局部形变 | ⬜ | `feat/patch-deform` | 含 LLM 指令联动、形变切 riskMap |
+| 5 | 阶段 5C 雨粒子 | ⬜ | `feat/rain-on-slope` | 读当前 mesh 高度 |
+| 6 | 阶段 6 植被小树 | ⬜ | `feat/veg-instancing` | 形变后重贴地 |
+| 7 | 阶段 7 失稳冻结 | ⬜ | `fix/fs-freeze-after-failure` | 独立 |
+| 8 | 阶段 12 对比模式 | ⬜ | `feat/compare-mode` | **必须在 7 之后**；commandParser 链路要补 |
+| 9 | 阶段 9 浮动面板 | ⬜ | `feat/floating-panels` | 只改布局，最后做 |
+| 10 | 阶段 11 限流/CORS + 阶段 13 公式面板 | ⬜ | `chore/proxy-security`、`feat/model-notes-panel` | 答辩前；key 轮换已在 0 完成 |
+| 可选 | 岩层侧壁 AI 分层 / 专题图层（坡度/坡向） | — | — | 有余力再做；专题图层可搭 12 |
+
+### 11.7 暂缓项（维持不变）
+
+TWI 沟谷汇水（DEM 分辨率不足）、坡向蒸发耦合（系数主观）、2D 选区边框随 FS 变色（非重点）。阶段性暂缓原因沿用 8.6 与手册阶段 5 的说明，不再重复讨论。

@@ -236,6 +236,10 @@ async function generate3DTerrain() {
             uWaterRatio: { value: 9.81 / 17 },
             uExaggeration: { value: exaggeration },
             uFsOverlayAlpha: { value: 1.0 },
+            uBetaRef: { value: 32.0 },
+            uThicknessK: { value: 0.01 },
+            uBedrockMask: { value: 1.0 },
+            uBedrockSlope: { value: 55.0 },
             uTime: { value: 0.0 }
         },
         extensions: { derivatives: true }

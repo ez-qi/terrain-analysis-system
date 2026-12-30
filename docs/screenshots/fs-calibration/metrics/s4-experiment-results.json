@@ -1,0 +1,272 @@
+{
+  "checks": {
+    "betaRefDecoupling": {
+      "beforeRef": 32,
+      "refAfterSlider": 32,
+      "betaPanelAfterSlider": 32,
+      "refLoess": 38,
+      "refLoessAfterSlider": 38,
+      "refGentle": 24,
+      "semanticTextPresent": true,
+      "legendPresent": true,
+      "defaultK": 0.01,
+      "defaultBedrockMask": 1
+    }
+  },
+  "initial": {
+    "taishan": {
+      "k0": {
+        "tNow": 0,
+        "failRatioPct": 0,
+        "failCount": 0,
+        "soilCount": 16641,
+        "bedrockCount": 0,
+        "minFs": 1.127,
+        "domText": "0.00%",
+        "uBetaRef": 32,
+        "uK": 0
+      },
+      "k0.01": {
+        "tNow": 0,
+        "failRatioPct": 0,
+        "failCount": 0,
+        "soilCount": 16641,
+        "bedrockCount": 0,
+        "minFs": 1.1508,
+        "domText": "0.00%",
+        "uBetaRef": 32,
+        "uK": 0.01
+      },
+      "k0.02": {
+        "tNow": 0,
+        "failRatioPct": 0,
+        "failCount": 0,
+        "soilCount": 16641,
+        "bedrockCount": 0,
+        "minFs": 1.1771,
+        "domText": "0.00%",
+        "uBetaRef": 32,
+        "uK": 0.02
+      },
+      "k0NoBedrockMask": {
+        "failRatioPct": 0,
+        "failCount": 0
+      }
+    },
+    "huashan": {
+      "k0": {
+        "tNow": 0,
+        "failRatioPct": 0.3966,
+        "failCount": 66,
+        "soilCount": 16641,
+        "bedrockCount": 0,
+        "minFs": 0.8302,
+        "domText": "0.40%",
+        "uBetaRef": 32,
+        "uK": 0
+      },
+      "k0.01": {
+        "tNow": 0,
+        "failRatioPct": 0.1743,
+        "failCount": 29,
+        "soilCount": 16641,
+        "bedrockCount": 0,
+        "minFs": 0.9696,
+        "domText": "0.17%",
+        "uBetaRef": 32,
+        "uK": 0.01
+      },
+      "k0.02": {
+        "tNow": 0,
+        "failRatioPct": 0,
+        "failCount": 0,
+        "soilCount": 16641,
+        "bedrockCount": 0,
+        "minFs": 1.1034,
+        "domText": "0.00%",
+        "uBetaRef": 32,
+        "uK": 0.02
+      },
+      "k0NoBedrockMask": {
+        "failRatioPct": 0.3966,
+        "failCount": 66
+      }
+    },
+    "fuji": {
+      "k0": {
+        "tNow": 0,
+        "failRatioPct": 0,
+        "failCount": 0,
+        "soilCount": 16641,
+        "bedrockCount": 0,
+        "minFs": 1.0093,
+        "domText": "0.00%",
+        "uBetaRef": 32,
+        "uK": 0
+      },
+      "k0.01": {
+        "tNow": 0,
+        "failRatioPct": 0,
+        "failCount": 0,
+        "soilCount": 16641,
+        "bedrockCount": 0,
+        "minFs": 1.0577,
+        "domText": "0.00%",
+        "uBetaRef": 32,
+        "uK": 0.01
+      },
+      "k0.02": {
+        "tNow": 0,
+        "failRatioPct": 0,
+        "failCount": 0,
+        "soilCount": 16641,
+        "bedrockCount": 0,
+        "minFs": 1.1175,
+        "domText": "0.00%",
+        "uBetaRef": 32,
+        "uK": 0.02
+      },
+      "k0NoBedrockMask": {
+        "failRatioPct": 0,
+        "failCount": 0
+      }
+    }
+  },
+  "rainMid": {
+    "taishan": {
+      "panelFS": "1.08",
+      "saturationM": 0.5777,
+      "k0": {
+        "tNow": 12.4,
+        "failRatioPct": 0.048,
+        "failCount": 8,
+        "minFs": 0.951
+      },
+      "k0.01": {
+        "tNow": 12.4,
+        "failRatioPct": 0.024,
+        "failCount": 4,
+        "minFs": 0.975
+      },
+      "k0.02": {
+        "tNow": 12.4,
+        "failRatioPct": 0,
+        "failCount": 0,
+        "minFs": 1.001
+      }
+    },
+    "huashan": {
+      "panelFS": "1.09",
+      "saturationM": 0.5538,
+      "k0": {
+        "tNow": 11.67,
+        "failRatioPct": 1.941,
+        "failCount": 323,
+        "minFs": 0.742
+      },
+      "k0.01": {
+        "tNow": 11.67,
+        "failRatioPct": 1.677,
+        "failCount": 279,
+        "minFs": 0.87
+      },
+      "k0.02": {
+        "tNow": 11.67,
+        "failRatioPct": 1.016,
+        "failCount": 169,
+        "minFs": 0.975
+      }
+    },
+    "fuji": {
+      "panelFS": "1.09",
+      "saturationM": 0.5504,
+      "k0": {
+        "tNow": 11.6,
+        "failRatioPct": 0.054,
+        "failCount": 9,
+        "minFs": 0.87
+      },
+      "k0.01": {
+        "tNow": 11.6,
+        "failRatioPct": 0.036,
+        "failCount": 6,
+        "minFs": 0.919
+      },
+      "k0.02": {
+        "tNow": 11.6,
+        "failRatioPct": 0.024,
+        "failCount": 4,
+        "minFs": 0.979
+      }
+    }
+  },
+  "rainLate": {
+    "taishan": {
+      "panelFS": "0.91",
+      "saturationM": 0.9144,
+      "k0": {
+        "tNow": 22.43,
+        "failRatioPct": 0.589,
+        "failCount": 98,
+        "minFs": 0.813
+      },
+      "k0.01": {
+        "tNow": 22.43,
+        "failRatioPct": 0.733,
+        "failCount": 122,
+        "minFs": 0.837
+      },
+      "k0.02": {
+        "tNow": 22.43,
+        "failRatioPct": 0.961,
+        "failCount": 160,
+        "minFs": 0.863
+      }
+    },
+    "huashan": {
+      "panelFS": "0.91",
+      "saturationM": 0.9177,
+      "k0": {
+        "tNow": 22.54,
+        "failRatioPct": 6.328,
+        "failCount": 1053,
+        "minFs": 0.662
+      },
+      "k0.01": {
+        "tNow": 22.54,
+        "failRatioPct": 7.013,
+        "failCount": 1167,
+        "minFs": 0.772
+      },
+      "k0.02": {
+        "tNow": 22.54,
+        "failRatioPct": 8.07,
+        "failCount": 1343,
+        "minFs": 0.851
+      }
+    },
+    "fuji": {
+      "panelFS": "0.92",
+      "saturationM": 0.9011,
+      "k0": {
+        "tNow": 22,
+        "failRatioPct": 1.665,
+        "failCount": 277,
+        "minFs": 0.749
+      },
+      "k0.01": {
+        "tNow": 22,
+        "failRatioPct": 1.863,
+        "failCount": 310,
+        "minFs": 0.797
+      },
+      "k0.02": {
+        "tNow": 22,
+        "failRatioPct": 2.259,
+        "failCount": 376,
+        "minFs": 0.857
+      }
+    }
+  },
+  "consoleErrors": []
+}
