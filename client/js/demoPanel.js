@@ -9,6 +9,7 @@ import {
 } from './patchProfile.js';
 import { selectionGroundSpans } from './terrainSlope.js';
 import { deformPatch, MIN_BETA_DEG, patchBetaRange } from './slopePatch.js';
+import { RAIN_MAX_PARTICLES, rainIntensity } from './rainField.js';
 
 const S = { scen: 'residual', beta: 32, rainRate: 25, dur: 24, veg: 60, drainage: false, overlay: 100, thicknessK: 0.01, bedrockMask: true };
 let tNow = 0, playing = false, lastTs = null, series = [], failT = null;
@@ -183,6 +184,8 @@ function writeMeshArrays(pos, slope, normal) {
     }
     geo.computeBoundingSphere();
     const arr = geo.attributes.position.array;
+    // 阶段 5C：局部形变/恢复后让雨粒子重新贴合新的地表高度（采样器实时读取同一 position 数组）
+    window.rainSystemInstance?.refreshGround?.();
     let minY = Infinity, maxY = -Infinity;
     for (let i = 1; i < arr.length; i += 3) { if (arr[i] < minY) minY = arr[i]; if (arr[i] > maxY) maxY = arr[i]; }
     window.updateTerrainSides?.(arr, base.gridSize, base.size, minY, maxY);
@@ -847,6 +850,16 @@ function syncInputs() {
 }
 function update() { compute(); render(); }
 
+// 阶段 5C：演示降雨粒子统一入口——播放中且雨强>0 才生成粒子（密度随雨强分档），否则清空
+function syncRainParticles() {
+    const inst = window.rainSystemInstance;
+    if (!inst) return;
+    const active = playing && tNow < S.dur && S.rainRate > 0;
+    inst.setIntensity(active ? rainIntensity(S.rainRate) : 0, RAIN_MAX_PARTICLES);
+    inst.setOpacity(active ? 1.0 : 0.0);
+}
+window.isDemoRainPlaying = () => playing && tNow < S.dur && S.rainRate > 0;
+
 window.initDemoPanel = function () {
     if (!$('demoScen')) return;
     const scenDiv = $('demoScen');
@@ -877,6 +890,7 @@ window.initDemoPanel = function () {
                 if (activePatch) activePatch.manualBeta = true;
             }
             update();
+            if (key === 'rainRate') syncRainParticles(); // 5C：播放中拖雨强，粒子密度立即跟着分档
             if (key === 'beta') schedulePatchDeform(); // 5B：选中坡体时 50ms 防抖驱动局部三维形变；无选中只改面板
         }));
     // 松手（change）立即完成形变，不等防抖计时器
@@ -923,20 +937,17 @@ window.initDemoPanel = function () {
         render();
         return window.lastFsStats;
     };
-    $('demoReset').onclick = () => { tNow = 0; playing = false; $('demoPlay').textContent = '▶ 播放 72 小时'; render(); };
+    $('demoReset').onclick = () => { tNow = 0; playing = false; $('demoPlay').textContent = '▶ 播放 72 小时'; render(); syncRainParticles(); };
     $('demoPlay').onclick = () => {
         if (tNow >= 72) tNow = 0;
         playing = !playing; lastTs = null;
         $('demoPlay').textContent = playing ? '⏸ 暂停' : '▶ 播放 72 小时';
-        // 演示播放时切到 FS 风险图，并让降雨粒子配合
+        // 演示播放时切到 FS 风险图，并让降雨粒子配合（阶段 5C：统一走 syncRainParticles）
         const tm = $('textureMode');
         if (playing && tm && tm.value !== 'riskMap' && tm.value !== 'satelliteFs') {
             setTextureModeFast('riskMap'); // 直接改 shader uniform，不重建几何，保留局部形变
         }
-        if (window.rainSystemInstance) {
-            window.rainSystemInstance.setIntensity(Math.min(1, S.rainRate / 60), 12000);
-            window.rainSystemInstance.setOpacity(playing && tNow < S.dur ? 1.0 : 0.0);
-        }
+        syncRainParticles();
     };
     // 默认进入演示视角：卫星影像 + FS 叠加
     const tm = $('textureMode'); if (tm) tm.value = 'satelliteFs';
@@ -945,9 +956,10 @@ window.initDemoPanel = function () {
         if (playing) {
             if (lastTs) tNow = Math.min(72, tNow + (ts - lastTs) / 1000 * 6);
             lastTs = ts;
+            const raining = tNow < S.dur && S.rainRate > 0;
             if (window.rainSystemInstance) {
-                window.rainSystemInstance.setOpacity(tNow < S.dur ? 1.0 : 0.0);
-                window.rainSystemInstance.update(0.016, Math.max(0.3, S.rainRate / 40));
+                window.rainSystemInstance.setOpacity(raining ? 1.0 : 0.0);
+                if (raining) window.rainSystemInstance.update(0.016, Math.max(0.3, S.rainRate / 40));
             }
             if (tNow >= 72) { playing = false; $('demoPlay').textContent = '▶ 再播一次'; }
             render();
