@@ -487,7 +487,8 @@ function drawSection() {
     x.fillStyle = p.rock;
     x.beginPath(); x.moveTo(0, H); x.lineTo(0, y0 + thick); x.lineTo(x0, y0 + thick);
     x.lineTo(x1, y1 + thick); x.lineTo(W, y1 + thick); x.lineTo(W, H); x.closePath(); x.fill();
-    const slide = failT !== null && tNow > failT ? Math.min(1, (tNow - failT) / 6) : 0;
+    // 失稳后滑动示意定格在最右（阶段 7：失稳即冻结，不再随播放进度滑移）
+    const slide = failT !== null && tNow >= failT - 1e-9 ? 1 : 0;
     x.save(); x.translate(slide * 90, slide * Math.tan(beta) * 90 * 0.62);
     x.fillStyle = p.soil;
     x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.lineTo(x1, y1 + thick); x.lineTo(x0, y0 + thick); x.closePath(); x.fill();
@@ -577,8 +578,8 @@ function drawRealSection(cv, patch) {
     prof.forEach(pt => x.lineTo(X(pt.fromA), Y(pt.elev) + soilPx));
     x.lineTo(X(L), H + 40); x.lineTo(X(0), H + 40); x.closePath(); x.fill();
 
-    // 潜在滑动位移仅作视觉提示，真实地形剖面线本身不平移篡改
-    const slide = failT !== null && tNow > failT ? Math.min(1, (tNow - failT) / 6) : 0;
+    // 潜在滑动位移仅作视觉提示，真实地形剖面线本身不平移篡改；失稳后定格（阶段 7）
+    const slide = failT !== null && tNow >= failT - 1e-9 ? 1 : 0;
 
     // 土层与饱和水位带（蓝色厚度 = 示意土层厚度 × 当前饱和度 c.m）
     x.fillStyle = p.soil;
@@ -812,8 +813,18 @@ function drawChart() {
     x.fillStyle = c.fs < 1 ? '#ef4444' : '#3b82f6';
     x.beginPath(); x.arc(X(c.t), Y(c.fs), 6, 0, 7); x.fill();
     if (failT !== null) {
-        x.fillStyle = '#f87171'; x.font = 'bold 13px sans-serif';
-        x.fillText('失稳 ' + failT.toFixed(1) + 'h', X(failT) - 24, Y(1) - 10);
+        // 阶段 7：失稳时刻 → 72h 的冻结段画成水平虚线，加失稳点标记与「已失稳」文字
+        const fsFail = series[Math.min(series.length - 1, Math.round(failT / 0.1))].fs;
+        const fx = X(failT), fy = Y(fsFail);
+        x.strokeStyle = '#f87171'; x.lineWidth = 2; x.setLineDash([5, 4]);
+        x.beginPath(); x.moveTo(fx, fy); x.lineTo(X(72), fy); x.stroke(); x.setLineDash([]);
+        x.strokeStyle = 'rgba(248,113,113,0.6)'; x.lineWidth = 1; x.setLineDash([3, 3]);
+        x.beginPath(); x.moveTo(fx, pad.t); x.lineTo(fx, pad.t + ih); x.stroke(); x.setLineDash([]);
+        x.fillStyle = '#ef4444'; x.beginPath(); x.arc(fx, fy, 5, 0, 7); x.fill();
+        x.fillStyle = '#fca5a5'; x.font = 'bold 12px sans-serif';
+        const label = '已失稳 ' + failT.toFixed(1) + 'h';
+        const tw = x.measureText(label).width;
+        x.fillText(label, Math.min(W - pad.r - tw, Math.max(pad.l + 4, fx + 6)), Math.max(pad.t + 12, fy - 8));
     }
 }
 
@@ -824,12 +835,16 @@ function render() {
     $('demoM').textContent = Math.round(c.m * 100) + '%';
     $('demoU').textContent = c.u.toFixed(1);
     const fsEl = $('demoFs');
-    fsEl.textContent = c.fs.toFixed(2);
+    // 失稳判定为「首次 FS<1」：定格值常为 0.999x，两位小数会四舍五入成 1.00 与「已失稳」矛盾，故贴近 1 的下方显示 3 位
+    fsEl.textContent = (c.fs < 1 && c.fs > 0.995) ? c.fs.toFixed(3) : c.fs.toFixed(2);
     fsEl.style.color = c.fs < 1 ? '#f87171' : (c.fs < 1.1 ? '#fbbf24' : '#4ade80');
     const st = $('demoStatus');
     st.textContent = c.fs < 1 ? '已失稳' : (c.fs < 1.1 ? '临界状态' : '稳定');
     st.style.color = fsEl.style.color;
-    $('demoVerdict').textContent = failT !== null ? ('预计 ' + failT.toFixed(1) + ' 小时失稳') : '72 小时内不失稳';
+    const failedNow = failT !== null && tNow >= failT - 1e-9;
+    $('demoVerdict').textContent = failT === null
+        ? '72 小时内不失稳'
+        : (failedNow ? '已于 ' + failT.toFixed(1) + ' 小时失稳（曲线已冻结）' : '预计 ' + failT.toFixed(1) + ' 小时失稳');
     $('demoBetaVal').textContent = S.beta;
     $('demoRainRateVal').textContent = S.rainRate;
     $('demoDurVal').textContent = S.dur;
@@ -949,7 +964,8 @@ window.initDemoPanel = function () {
     };
     $('demoReset').onclick = () => { tNow = 0; playing = false; $('demoPlay').textContent = '▶ 播放 72 小时'; render(); syncRainParticles(); };
     $('demoPlay').onclick = () => {
-        if (tNow >= 72) tNow = 0;
+        // 阶段 7：播完 72h 或在失稳时刻定格后，再点播放从 0 重新开始
+        if (tNow >= 72 || (failT !== null && tNow >= failT - 1e-9)) tNow = 0;
         playing = !playing; lastTs = null;
         $('demoPlay').textContent = playing ? '⏸ 暂停' : '▶ 播放 72 小时';
         // 演示播放时切到 FS 风险图，并让降雨粒子配合（阶段 5C：统一走 syncRainParticles）
@@ -966,12 +982,21 @@ window.initDemoPanel = function () {
         if (playing) {
             if (lastTs) tNow = Math.min(72, tNow + (ts - lastTs) / 1000 * 6);
             lastTs = ts;
-            const raining = tNow < S.dur && S.rainRate > 0;
-            if (window.rainSystemInstance) {
-                window.rainSystemInstance.setOpacity(raining ? 1.0 : 0.0);
-                if (raining) window.rainSystemInstance.update(0.016, Math.max(0.3, S.rainRate / 40));
+            // 阶段 7：播放到首次失稳时刻自动定格（不再播到 72h 让曲线回升/波动）
+            const reachedFail = failT !== null && tNow >= failT - 1e-9;
+            if (reachedFail) {
+                tNow = failT; playing = false;
+                $('demoPlay').textContent = '▶ 重新播放';
+                syncRainParticles(); // 定格即停雨：粒子清空，避免停在半空
+            } else if (tNow >= 72) {
+                playing = false; $('demoPlay').textContent = '▶ 再播一次';
+            } else {
+                const raining = tNow < S.dur && S.rainRate > 0;
+                if (window.rainSystemInstance) {
+                    window.rainSystemInstance.setOpacity(raining ? 1.0 : 0.0);
+                    if (raining) window.rainSystemInstance.update(0.016, Math.max(0.3, S.rainRate / 40));
+                }
             }
-            if (tNow >= 72) { playing = false; $('demoPlay').textContent = '▶ 再播一次'; }
             render();
         }
         requestAnimationFrame(loop);
@@ -1006,11 +1031,14 @@ window.getDemoState = function () {
     const p = SCENARIOS[S.scen];
     const fsMin = Math.min(...series.map(x => x.fs));
     const satPeak = Math.max(...series.map(x => x.m));
+    const fsMinRounded = +fsMin.toFixed(2) >= 1 ? +fsMin.toFixed(3) : +fsMin.toFixed(2);
     const state = {
         scen: S.scen, scenarioName: p.name, beta: S.beta, rainRate: S.rainRate,
         dur: S.dur, veg: S.veg, drainage: S.drainage,
-        fsInit: +series[0].fs.toFixed(2), fsMin: +fsMin.toFixed(2),
+        fsInit: +series[0].fs.toFixed(2), fsMin: fsMinRounded,
         failT: failT === null ? null : +failT.toFixed(1),
+        fsAtFail: failT === null ? null : +series[Math.round(failT / 0.1)].fs.toFixed(4),
+        tNow: +tNow.toFixed(2),
         satPeak: +satPeak.toFixed(2), rainTotal: Math.round(S.rainRate * S.dur)
     };
     // 选中坡体时附带当前自适应坡角量程，指令解析/校验按它钳制 beta
