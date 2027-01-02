@@ -1,0 +1,600 @@
+{
+  "phase": "6-vegetation-instancing",
+  "branch": "feat/veg-instancing",
+  "gitCommit": "e73535673fc26df65a6d0a718755004f56672226",
+  "gitDirty": true,
+  "date": "2027-01-02T12:27:38.809Z",
+  "params": {
+    "site": "泰山",
+    "lon": 117.1,
+    "lat": 36.25,
+    "meshSize": 5000,
+    "gridSize": 128,
+    "exaggeration": 1.5,
+    "vegLevels": [
+      0,
+      30,
+      60,
+      100
+    ],
+    "mode": "circle-around-selected-AB-patch",
+    "circleRadiusPctDefault": 15,
+    "maxCountInCircleDefault": 38,
+    "maxCountAtRadius30Pct": 150,
+    "expectedCountsDefaultCircle": {
+      "0": 0,
+      "30": 11,
+      "60": 23,
+      "100": 38
+    },
+    "expectedCountsDeformCircle25Pct": {
+      "100": 104
+    },
+    "treeShapes": [
+      "single-sphere",
+      "two-sphere-overlap"
+    ],
+    "maxSlopeDeg": 50,
+    "circleMarginFactor": 0.96,
+    "textureMode": "satelliteFs",
+    "rendererEnv": "Headless Chrome + ANGLE SwiftShader (software WebGL)"
+  },
+  "nodeVersion": "v22.23.2",
+  "browserVersion": "Chrome/159.0.8154.113",
+  "demSource": "terrarium",
+  "offlineOrFallback": false,
+  "unselectedCheck": {
+    "active": false,
+    "circle": null,
+    "vegPct": 100,
+    "actualCount": 0,
+    "candidateSites": 0,
+    "meshVisible": false,
+    "maxCountInCircle": 0
+  },
+  "selection": {
+    "active": true,
+    "u": 0.5,
+    "v": 0.5,
+    "radiusPct": 0.15,
+    "fitBetaRaw": 3.9410599264211177,
+    "circle": {
+      "u": 0.5,
+      "v": 0.5,
+      "radiusPct": 0.15,
+      "cx": 0,
+      "cz": 0,
+      "radiusWorld": 750
+    },
+    "maxCountInCircle": 38,
+    "candidateSites": 38,
+    "vegPct": 100,
+    "actualCount": 38
+  },
+  "vegLevels": {
+    "0": {
+      "vegPct": 0,
+      "expectedTotal": 0,
+      "expectedSingle": 0,
+      "expectedTwo": 0,
+      "actualCount": 0,
+      "visibleCount": 0,
+      "countSingle": 0,
+      "countTwo": 0,
+      "inCircleAll": true,
+      "outOfCircle": 0,
+      "circleCenter": {
+        "cx": 0,
+        "cz": 0
+      },
+      "circleRadiusWorld": 750,
+      "maxDistFromCenter": 0,
+      "maxDistRatioToRadius": 0,
+      "allVisibleGroundErrorMax": 0,
+      "allVisibleChecked": 0,
+      "groundErrorMaxSample20": 0,
+      "sample20Count": 0,
+      "sampleShapes": [],
+      "maxSlopeOnTreesDeg": 0,
+      "candidateSites": 38,
+      "maxCountInCircle": 38,
+      "updateMsSameCall": 0.0009,
+      "updateMsToggle": 0.0008,
+      "sceneDrawCalls": 23,
+      "drawCallContribution": 0,
+      "drawCallsWithoutTrees": 23,
+      "fps": 10.2,
+      "raycastDisabled": true,
+      "frustumCulled": true
+    },
+    "30": {
+      "vegPct": 30,
+      "expectedTotal": 11,
+      "expectedSingle": 6,
+      "expectedTwo": 5,
+      "actualCount": 11,
+      "visibleCount": 11,
+      "countSingle": 6,
+      "countTwo": 5,
+      "inCircleAll": true,
+      "outOfCircle": 0,
+      "circleCenter": {
+        "cx": 0,
+        "cz": 0
+      },
+      "circleRadiusWorld": 750,
+      "maxDistFromCenter": 672.26,
+      "maxDistRatioToRadius": 0.8964,
+      "allVisibleGroundErrorMax": 0.00008,
+      "allVisibleChecked": 11,
+      "groundErrorMaxSample20": 0.0000804195883574721,
+      "sample20Count": 11,
+      "sampleShapes": [
+        "single",
+        "two",
+        "single",
+        "two",
+        "single",
+        "two",
+        "single",
+        "two"
+      ],
+      "maxSlopeOnTreesDeg": 29.72,
+      "candidateSites": 38,
+      "maxCountInCircle": 38,
+      "updateMsSameCall": 0.00015,
+      "updateMsToggle": 0.0002,
+      "sceneDrawCalls": 25,
+      "drawCallContribution": 2,
+      "drawCallsWithoutTrees": 23,
+      "fps": 12.3,
+      "raycastDisabled": true,
+      "frustumCulled": true
+    },
+    "60": {
+      "vegPct": 60,
+      "expectedTotal": 23,
+      "expectedSingle": 12,
+      "expectedTwo": 11,
+      "actualCount": 23,
+      "visibleCount": 23,
+      "countSingle": 12,
+      "countTwo": 11,
+      "inCircleAll": true,
+      "outOfCircle": 0,
+      "circleCenter": {
+        "cx": 0,
+        "cz": 0
+      },
+      "circleRadiusWorld": 750,
+      "maxDistFromCenter": 706.87,
+      "maxDistRatioToRadius": 0.9425,
+      "allVisibleGroundErrorMax": 0.00008,
+      "allVisibleChecked": 23,
+      "groundErrorMaxSample20": 0.0000804195883574721,
+      "sample20Count": 20,
+      "sampleShapes": [
+        "single",
+        "two",
+        "single",
+        "two",
+        "single",
+        "two",
+        "single",
+        "two"
+      ],
+      "maxSlopeOnTreesDeg": 29.94,
+      "candidateSites": 38,
+      "maxCountInCircle": 38,
+      "updateMsSameCall": 0.00005,
+      "updateMsToggle": 0.0002,
+      "sceneDrawCalls": 25,
+      "drawCallContribution": 2,
+      "drawCallsWithoutTrees": 23,
+      "fps": 11.3,
+      "raycastDisabled": true,
+      "frustumCulled": true
+    },
+    "100": {
+      "vegPct": 100,
+      "expectedTotal": 38,
+      "expectedSingle": 19,
+      "expectedTwo": 19,
+      "actualCount": 38,
+      "visibleCount": 38,
+      "countSingle": 19,
+      "countTwo": 19,
+      "inCircleAll": true,
+      "outOfCircle": 0,
+      "circleCenter": {
+        "cx": 0,
+        "cz": 0
+      },
+      "circleRadiusWorld": 750,
+      "maxDistFromCenter": 709.76,
+      "maxDistRatioToRadius": 0.9463,
+      "allVisibleGroundErrorMax": 0.000086,
+      "allVisibleChecked": 38,
+      "groundErrorMaxSample20": 0.0000804195883574721,
+      "sample20Count": 20,
+      "sampleShapes": [
+        "single",
+        "two",
+        "single",
+        "two",
+        "single",
+        "two",
+        "single",
+        "two"
+      ],
+      "maxSlopeOnTreesDeg": 30.67,
+      "candidateSites": 38,
+      "maxCountInCircle": 38,
+      "updateMsSameCall": 0.00015,
+      "updateMsToggle": 0,
+      "sceneDrawCalls": 25,
+      "drawCallContribution": 2,
+      "drawCallsWithoutTrees": 23,
+      "fps": 11.8,
+      "raycastDisabled": true,
+      "frustumCulled": true
+    }
+  },
+  "closeup": {
+    "cy": 1802.18310546875
+  },
+  "clickCheck": {
+    "checked": true,
+    "candidateVisibleTrees": 38,
+    "eligibleTrees": 2,
+    "distCam": 606.6953957460727,
+    "site": 35,
+    "shape": "two",
+    "treeHits": 0,
+    "hitsBothMeshes": 0,
+    "treeHitsWithDefaultMethod": 2,
+    "firstIsTerrain": true,
+    "hitDistToTreeXZ": 9.5,
+    "screenNDC": {
+      "x": 0.5640304242244106,
+      "y": -0.647271621679405
+    },
+    "clientX": 1210,
+    "clientY": 741,
+    "patchSelectedAfterRealClick": true,
+    "activePatchU": 0.552096325312443,
+    "activePatchV": 0.5160378521032472,
+    "treesAfterClick": 38
+  },
+  "deformCheck": {
+    "patch": {
+      "u": 0.5,
+      "v": 0.5,
+      "fitBetaRaw": 3.4371241105129644,
+      "radiusPct": 0.25
+    },
+    "targetBeta": 15.4,
+    "beforeCount": 104,
+    "beforeSingleCount": 52,
+    "beforeTwoCount": 52,
+    "maxCountInCircle": 104,
+    "rebuildCountBefore": 298,
+    "after": {
+      "actualCount": 104,
+      "candidateSites": 104,
+      "rebuildCountAfter": 298,
+      "maxSlopeOnTreesDegAfter": 37.16,
+      "deformed": true,
+      "textureMode": "riskMap",
+      "sVegAfter": 100,
+      "allVisibleGroundErrorMax": 0.000154,
+      "xzDriftMax": 0,
+      "movedTreesCount": 102,
+      "movedTreesDyOver5": 102,
+      "movedTreesGroundErrorMax": 0.000154,
+      "maxDy": 506.77,
+      "outOfCircleAll": true,
+      "sample20Moved": [
+        {
+          "site": 0,
+          "shape": "single",
+          "dy": 233.46,
+          "groundError": 0.000024
+        },
+        {
+          "site": 2,
+          "shape": "single",
+          "dy": 245.46,
+          "groundError": 0.000031
+        },
+        {
+          "site": 4,
+          "shape": "single",
+          "dy": 292.77,
+          "groundError": 0.000013
+        },
+        {
+          "site": 6,
+          "shape": "single",
+          "dy": 21.08,
+          "groundError": 0.000009
+        },
+        {
+          "site": 8,
+          "shape": "single",
+          "dy": 253.88,
+          "groundError": 0.000031
+        },
+        {
+          "site": 10,
+          "shape": "single",
+          "dy": 237.9,
+          "groundError": 0.000022
+        },
+        {
+          "site": 12,
+          "shape": "single",
+          "dy": 256.73,
+          "groundError": 0.000012
+        },
+        {
+          "site": 14,
+          "shape": "single",
+          "dy": 415.26,
+          "groundError": 0.000017
+        },
+        {
+          "site": 16,
+          "shape": "single",
+          "dy": 383.76,
+          "groundError": 0.000014
+        },
+        {
+          "site": 18,
+          "shape": "single",
+          "dy": 457.75,
+          "groundError": 0.000023
+        },
+        {
+          "site": 20,
+          "shape": "single",
+          "dy": 126.52,
+          "groundError": 0.00001
+        },
+        {
+          "site": 22,
+          "shape": "single",
+          "dy": 492.31,
+          "groundError": 0.000001
+        },
+        {
+          "site": 24,
+          "shape": "single",
+          "dy": 63.56,
+          "groundError": 0.000056
+        },
+        {
+          "site": 26,
+          "shape": "single",
+          "dy": 291.87,
+          "groundError": 0.000029
+        },
+        {
+          "site": 28,
+          "shape": "single",
+          "dy": 200.05,
+          "groundError": 0.000069
+        },
+        {
+          "site": 30,
+          "shape": "single",
+          "dy": 415.88,
+          "groundError": 0.000009
+        },
+        {
+          "site": 32,
+          "shape": "single",
+          "dy": 248.31,
+          "groundError": 0.000054
+        },
+        {
+          "site": 34,
+          "shape": "single",
+          "dy": 423.83,
+          "groundError": 0.000037
+        },
+        {
+          "site": 36,
+          "shape": "single",
+          "dy": 403.26,
+          "groundError": 0.000045
+        },
+        {
+          "site": 38,
+          "shape": "single",
+          "dy": 236.03,
+          "groundError": 0.000044
+        }
+      ],
+      "expectedCount": 104,
+      "sample20FirstVisible": [
+        {
+          "i": 0,
+          "shape": "single",
+          "groundError": 0.000024
+        },
+        {
+          "i": 1,
+          "shape": "two",
+          "groundError": 0.000013
+        },
+        {
+          "i": 2,
+          "shape": "single",
+          "groundError": 0.000031
+        },
+        {
+          "i": 3,
+          "shape": "two",
+          "groundError": 0.000043
+        },
+        {
+          "i": 4,
+          "shape": "single",
+          "groundError": 0.000013
+        },
+        {
+          "i": 5,
+          "shape": "two",
+          "groundError": 0.000027
+        },
+        {
+          "i": 6,
+          "shape": "single",
+          "groundError": 0.000009
+        },
+        {
+          "i": 7,
+          "shape": "two",
+          "groundError": 0.000035
+        },
+        {
+          "i": 8,
+          "shape": "single",
+          "groundError": 0.000031
+        },
+        {
+          "i": 9,
+          "shape": "two",
+          "groundError": 0.000011
+        },
+        {
+          "i": 10,
+          "shape": "single",
+          "groundError": 0.000022
+        },
+        {
+          "i": 11,
+          "shape": "two",
+          "groundError": 0.000016
+        },
+        {
+          "i": 12,
+          "shape": "single",
+          "groundError": 0.000012
+        },
+        {
+          "i": 13,
+          "shape": "two",
+          "groundError": 0.000002
+        },
+        {
+          "i": 14,
+          "shape": "single",
+          "groundError": 0.000017
+        },
+        {
+          "i": 15,
+          "shape": "two",
+          "groundError": 0.000034
+        },
+        {
+          "i": 16,
+          "shape": "single",
+          "groundError": 0.000014
+        },
+        {
+          "i": 17,
+          "shape": "two",
+          "groundError": 0.000028
+        },
+        {
+          "i": 18,
+          "shape": "single",
+          "groundError": 0.000023
+        },
+        {
+          "i": 19,
+          "shape": "two",
+          "groundError": 0.000002
+        }
+      ]
+    },
+    "restored": {
+      "deformed": false,
+      "actualCount": 104,
+      "groundErrorMax": 0.000137,
+      "maxDiffToBeforeY": 0,
+      "rebuildCount": 298
+    }
+  },
+  "rebuildCheck": {
+    "afterRebuildNoSelection": {
+      "meshSize": 4000,
+      "active": false,
+      "actualCount": 0,
+      "candidateSites": 0,
+      "meshVisible": false
+    },
+    "vegPct": 30,
+    "expectedCount": 11,
+    "actualCount": 11,
+    "countSingle": 6,
+    "countTwo": 5,
+    "meshSize": 4000,
+    "maxCountInCircle": 38,
+    "candidateSites": 38,
+    "maxSlopeOnTreesDeg": 38.21,
+    "allVisibleGroundErrorMax": 0.000112,
+    "inCircleAll": true,
+    "rebuildCount": 302
+  },
+  "consoleErrors": [],
+  "gpuFpsCheck": {
+    "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "selection": {
+      "active": true,
+      "radiusPct": 0.3,
+      "maxCount": 150,
+      "candidateSites": 150
+    },
+    "levels": {
+      "0": {
+        "vegPct": 0,
+        "expectedCount": 0,
+        "actualCount": 0,
+        "countSingle": 0,
+        "countTwo": 0,
+        "fps": 164.2,
+        "sceneDrawCalls": 23
+      },
+      "30": {
+        "vegPct": 30,
+        "expectedCount": 45,
+        "actualCount": 45,
+        "countSingle": 23,
+        "countTwo": 22,
+        "fps": 165.5,
+        "sceneDrawCalls": 25
+      },
+      "60": {
+        "vegPct": 60,
+        "expectedCount": 90,
+        "actualCount": 90,
+        "countSingle": 45,
+        "countTwo": 45,
+        "fps": 165.4,
+        "sceneDrawCalls": 25
+      },
+      "100": {
+        "vegPct": 100,
+        "expectedCount": 150,
+        "actualCount": 150,
+        "countSingle": 75,
+        "countTwo": 75,
+        "fps": 165.5,
+        "sceneDrawCalls": 25
+      }
+    }
+  }
+}

@@ -186,6 +186,8 @@ function writeMeshArrays(pos, slope, normal) {
     const arr = geo.attributes.position.array;
     // 阶段 5C：局部形变/恢复后让雨粒子重新贴合新的地表高度（采样器实时读取同一 position 数组）
     window.rainSystemInstance?.refreshGround?.();
+    // 阶段 6：5B 局部形变/恢复后三维植被小树同步重贴地（只改矩阵 y，不重新抽点）
+    window.refreshVegetation3D?.();
     let minY = Infinity, maxY = -Infinity;
     for (let i = 1; i < arr.length; i += 3) { if (arr[i] < minY) minY = arr[i]; if (arr[i] > maxY) maxY = arr[i]; }
     window.updateTerrainSides?.(arr, base.gridSize, base.size, minY, maxY);
@@ -338,6 +340,8 @@ window.selectPatchAtUV = function ({ u, v }) {
     applyBetaFromFit(patch);
     syncInputs();
     window.renderPatchHighlight?.({ u: patch.u, v: patch.v, radiusWorld: patch.halfLen, profile: patch.profile });
+    // 阶段 6（验收修订）：三维植被只在选中 A—B 剖面圆形范围内出现 → 选中新坡体后按新圆域重采样树站
+    window.rebuildVegetation3D?.();
     update(); // 自动坡角写入 S.beta 后必须重算 series，否则 FS 读数/曲线仍停在旧坡角
     return window.getPatchSelection();
 };
@@ -351,6 +355,8 @@ window.clearPatchSelection = function (opts = {}) {
     patchDeform.origPanelBeta = null;
     patchDeform.origFitLine = null;
     window.clearPatchHighlight?.();
+    // 阶段 6（验收修订）：未选中 A—B 剖面圆域时不显示三维植被
+    window.rebuildVegetation3D?.();
     if (opts.keepBeta !== true) applyRegionAutoBeta();
     update();
     return window.getPatchSelection();
@@ -840,6 +846,8 @@ function render() {
     // 说明：旧版独立“降雨时序”菜单已并入本演示面板，不再向重复滑块同步读数。
     updatePatchDom();
     drawSection(); drawChart();
+    // 阶段 6：植被滑块（含场景预设与 AI 指令改 veg）同步驱动三维地表小树棵数
+    window.setVegetation3D?.(S.veg);
     window.applyDemoUniforms();
 }
 
@@ -918,6 +926,8 @@ window.initDemoPanel = function () {
                 return;
             }
             window.renderPatchHighlight?.({ u: p.u, v: p.v, radiusWorld: p.halfLen, profile: p.profile });
+            // 阶段 6（验收修订）：坡体圆半径变化 → 树数上限与圆内树站随新圆域重采样
+            window.rebuildVegetation3D?.();
         }
         update();
     });

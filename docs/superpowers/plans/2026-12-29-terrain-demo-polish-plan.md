@@ -3,7 +3,7 @@
 - **日期**: 2026-12-29（**2026-12-30 更新**；同日并入 **v3.1 修订补充**——免费大模型、安全收尾、对比模式、模型说明面板，见第 11 节）
 - **仓库**: `C:\Users\qi\Desktop\65sgq\65上官琦\terrain-analysis-system`
 - **依据**: `docs/superpowers/specs/2026-12-27-landslide-demo-design.md`、`docs/superpowers/specs/terrain-local-ai-modification-guide.md`
-- **当前代码状态**: `main` = `4283ef1`（阶段 1–4、阶段 10 混元大模型、阶段 5A/5B 坡体剖面与局部形变均已合并，5B 含验收修订 A+B 与 SCNet 接入）；「立即项」已完成（阶段 1 改前基线复测写入 `docs/screenshots/demo-polish/metrics/stage1-baseline.json`，旧 key 残留 `js/config.local.js`、`client/.env` 已删）。未完成任务的排序见第 5、9、11.6 节（**当前：阶段 5C 已实现待验收（`feat/rain-on-slope`）；下一项：阶段 6**）。
+- **当前代码状态**: `main` = `e735356`（阶段 1–4、阶段 10 大模型（含混元与 SCNet 链）、阶段 5A/5B/5C 均已合并并推送，5B 含验收修订 A+B；「立即项」已完成，阶段 1 改前基线写入 `docs/screenshots/demo-polish/metrics/stage1-baseline.json`）。未完成任务的排序见第 5、9、11.6 节（**当前：阶段 6 三维植被小树已实现待验收（`feat/veg-instancing`，含验收修订：仅选中 A—B 圆域内显示 + 单球/双球两类树冠）；下一项：阶段 7 失稳后 FS 曲线冻结**）。
 
 ---
 
@@ -34,7 +34,7 @@
 |---|---|---|---|---|---|
 | 1 | **5B** | 局部坡体形变：拖动「坡角」滑块，被选中那一块山体真实变陡/变缓，AB 剖面、3D FS 着色、FS 曲线同步；可一键恢复；含大模型 beta 指令联动 | 用户想法①后半 + v3.1 §3.1 | 依赖 5A 的选中态与剖面采样 | `feat/patch-deform` |
 | 4 | **5C** | 降雨粒子落到坡面上（读当前 mesh 高度，非 baseline）；粒子数/速度随演示雨强分档 | 原手册阶段 5 之 B | 可复用 5A 的高度采样 | `feat/rain-on-slope` |
-| 5 | **6（新增）** | 三维植被小树：InstancedMesh 低多边形树，数量随「植被覆盖」滑块 0–100% 变化；5B 形变后重新贴地 | 用户想法② | 依赖地形高度查询（与 5C 同源） | `feat/veg-instancing` |
+| 5 | **6（新增）** | 三维植被小树：InstancedMesh 低多边形树，**仅在选中的 A—B 圆形坡体内**显示，数量随「植被覆盖」滑块 0–100% 变化；树冠分**单球形 / 两球重叠**两类交替；5B 形变后重新贴地 | 用户想法② + 验收修订 | 依赖 5A 选中态圆域与地形高度查询（与 5C 同源） | `feat/veg-instancing` |
 | 6 | **7（原 6 顺延）** | FS 失稳后冻结：首次 `FS<1` 后曲线/读数定格不再回升，播放自动停在失稳时刻 | 原手册阶段 6 | 独立 | `fix/fs-freeze-after-failure` |
 | 7 | **12（新增）** | 对比模式：两组方案 FS 曲线同屏双线 + 失稳时刻差（含 commandParser/proxy prompt/applyDemoCommand/drawChart 全链路） | v3.1 审查 §2.3 + 设计文档二期候选 | **必须排在阶段 7 之后**（冻结改动 FS 序列，先做会返工） | `feat/compare-mode` |
 | 8 | **9（新增）** | 左侧功能栏拆为可拖动浮动面板：4 个区块浮在三维视口上层、可拖拽/折叠/记忆布局/重置，3D 视口铺满全屏；只改布局不改配色 | 用户想法③ | 排最后，避免与 5A/5B/6 的侧栏 DOM 改动冲突 | `feat/floating-panels` |
@@ -216,7 +216,7 @@
 3. **阶段 5A 坡体点选 + AB 剖面 + 代表坡角**（`feat/patch-profile`）：只读联动。
 4. **阶段 5B 局部坡体形变**（`feat/patch-deform`）：在 5A 选中态之上驱动那块山体变形；含大模型 beta 指令联动、形变切 riskMap 并在恢复后切回原模式。
 5. **阶段 5C 雨粒子落坡面**（`feat/rain-on-slope`）：高度查询读**当前 mesh**（非 baseline），5B 形变后仍贴地。
-6. **阶段 6 三维植被小树**（`feat/veg-instancing`）：与 5C 同源贴地采样；5B 形变结束/恢复后重新贴地。
+6. **阶段 6 三维植被小树**（`feat/veg-instancing`）：与 5C 同源贴地采样；仅在选中 A—B 圆形坡体内长树（未选中不长树），单球/双球两类树冠交替；5B 形变结束/恢复后重新贴地。
 7. **阶段 7 失稳后 FS 曲线冻结**（`fix/fs-freeze-after-failure`）：独立小改。
 8. **阶段 12 对比模式**（`feat/compare-mode`）：**必须在阶段 7 之后**，因为 7 改了失稳后的 FS 序列；12 要动 `proxy.js` command prompt、`commandParser.js`、`llmPanel.js`/`applyDemoCommand`、`demoPanel.js::drawChart` 全链路。
 9. **阶段 9 左侧功能栏浮动可拖动**（`feat/floating-panels`）：**最后做**——容器级 DOM 重构，先做会让 5A/5B/6/12 的侧栏控件返工。（阶段 8 相机边界已完成，不占排期，见第 7 节。）
@@ -231,7 +231,7 @@
 
 1. **阶段 4 的 `k` 默认值**：✅ 确认**默认保持 `0.01`**（按钮保留 0/0.01/0.02 三档作演示对比）；三地初始态在默认 5000 m 选区下主打绿黄，华山仅 0.40%（k=0）/0.17%（k=0.01）临界点，不为好看调绿的结论保留。确认后提交阶段 4。
 2. **阶段 5B 形变幅度**：✅ 面板坡角滑杆无选中时保持 `10°–45°`，选中坡体后按该坡体原始拟合 β 自适应 `[orig−15°, orig+15°] ∩ [min(orig, 2°), 45°]`（A，`patchBetaRange`）；`deformPatch` 目标下限由 12° 改为 `min(orig, 2°)`（B），上限 60° 与 ±15° 幅度上限保留；UI 标注「局部坡体形变为教学演示，非实测地形」。
-3. **阶段 6 小树密度上限**：✅ 确认默认候选 **150 棵**、随植被 0–100% 线性显隐（InstancedMesh 下极轻）。
+3. **阶段 6 小树密度上限**：✅ 确认**仅在选中 A—B 圆内显示**，树数上限随圆半径平方缩放（`clamp(round(150×(r/0.30)²), 4, 150)`：半径 30%→150、25%→104、15%→38、10%→17、5%→4），随植被 0–100% 线性显隐；树冠分单球 / 双球重叠两类交替（InstancedMesh 两个 mesh，draw call 仅 +2）。
 4. **阶段 9 浮动面板默认布局**：✅ 确认按推荐：左侧 `site` + `demo`，右上 `ai`，`ai` 下方 `view`（默认折叠），`#measurementPanel` 留右下；**移除 `#sidebarResizer`**（面板固定宽 340–360 px）；**接受 `localStorage` 记忆布局**并带「重置布局」按钮。
 5. **阶段 10 免费大模型**：智谱 GLM 的模型 ID 以控制台实际为准（`glm-4.7-flash` 需确认官方 model 名、JSON 模式与免费额度），确认后写入 `.env` 的 `ZHIPU_API_KEY`；DeepSeek 作为兜底保留原 key。
 6. **阶段 12 对比模式**：确认排期在阶段 7 之后；做的话把 `commandParser.js` 的 compare 指令支持一并纳入验收（「如果植被全没了呢」一句话出双曲线）。
@@ -294,7 +294,7 @@
 | # | 用户想法（原话摘要） | 归并到 | 与已有任务的关系 | 关键判断 |
 |---|---|---|---|---|
 | ① | 「侧边栏滑坡演示滑块和主视图三维模型脱节，拖坡角三维没变化；能否点选三维里某座山体，从中心切出立体坡面图，拖坡角/边坡参数真改变这一块山体的坡度——AB 剖面相联系」 | **阶段 5A（只读剖面与坡角联动）+ 阶段 5B（局部坡体形变）** | 原手册阶段 5 的 A′（真实坡度→面板坡角）与 D（点击取样）并入 5A；原面板坡角只改 2D 读数的做法被 5B 的局部形变替代（不再是只改数字） | 5A 先做「点选→AB 剖面→自动填坡角」只读链路，5B 再加「拖滑块→该山体真变形」；两步可分别验收、分别回退 |
-| ② | 「单独的三维山体有植被疏密度滑块，可否建几个三维小树，用小树变化体现植被疏密度」 | **阶段 6（新增）：三维植被小树** | 植被滑杆原本已影响 `uSoilC` 根系固土和 2D 剖面小树图标，但三维地表没有可见植被 | 用 InstancedMesh 低多边形树，数量随 `S.veg` 线性变化、贴地；与 5C 共用高度采样；与 5B 解耦（先做全地形，不强制只在选中坡体） |
+| ② | 「单独的三维山体有植被疏密度滑块，可否建几个三维小树，用小树变化体现植被疏密度」 | **阶段 6（新增）：三维植被小树** | 植被滑杆原本已影响 `uSoilC` 根系固土和 2D 剖面小树图标，但三维地表没有可见植被 | 用 InstancedMesh 低多边形树，数量随 `S.veg` 线性变化、贴地；与 5C 共用高度采样；**验收修订后仅显示在用户选中的 A—B 圆形坡体内（未选中不长树），树冠为单球形 / 两球重叠两类交替**；与 5B 联动（形变后刷新 y，不重抽站点） |
 | ③ | 「左侧功能栏全部拆成浮动于主三维地形上层的可拖动功能栏，用户自主摆放位置会不会更好」 | **阶段 9（新增）：浮动可拖动面板** | 当前 `#sidebar` 固定 380px 占左侧 + `#sidebarResizer` 拖宽；`index.html` 已有 4 个区块（选址与地形 / 滑坡机理演示 / AI 模拟助手 / 视图细节设置） | 纯 UI 重构，**排最后做**，避免与 5A/5B 的剖面控件、阶段 6 的联动代码反复改 DOM |
 
 **维持暂缓/不做**（避免反复讨论，结论沿用）：TWI 沟谷汇水（DEM 分辨率不足，沟谷多为插值产物）、坡向蒸发耦合（系数主观）、2D 地图选区边框随 FS 变色（非重点）、岩层侧壁 AI 分层（已讨论方案但未立项，列可选后续）。
@@ -347,7 +347,7 @@
 
 ### 8.3 阶段 5C：降雨粒子落到坡面（原手册阶段 5 之 B，保留）
 
-> **状态（2026-12-30）**：🟡 已实现待验收（分支 `feat/rain-on-slope`）。实现采用新增 `client/js/terrainHeight.js`（按网格三角剖分对实时 `positions` 插值，每帧实时核对地表）+ `client/js/rainField.js`（纯逻辑粒子场：雨强→粒子数/雨层厚度、落地重生、形变后 `refreshGround`）；`rainSystem.js`/`demoPanel.js`/`main.js` 接线。单测 64/64，实测归档 `docs/screenshots/rain-on-slope/`（0/8/25/60 mm/h → 0/1600/5000/12000 粒子，贴地率 100%，统一全局雨层顶面 `topY = maxGroundY + margin + dropHeight`，5B 形变后刷新仍 100%）。
+> **状态（2027-01-02）**：✅ 已验收、合并并推送 `main`（提交 `2b910d8` → 合并提交 `e735356`，分支 `feat/rain-on-slope`）。实现采用新增 `client/js/terrainHeight.js`（按网格三角剖分对实时 `positions` 插值，每帧实时核对地表）+ `client/js/rainField.js`（纯逻辑粒子场：雨强→粒子数/雨层厚度、落地重生、形变后 `refreshGround`）；`rainSystem.js`/`demoPanel.js`/`main.js` 接线。单测 64/64，实测归档 `docs/screenshots/rain-on-slope/`（0/8/25/60 mm/h → 0/1600/5000/12000 粒子，贴地率 100%，统一全局雨层顶面 `topY = maxGroundY + margin + dropHeight`，CPU 更新 0/0.088/0.428/0.775 ms/帧，5B 形变后刷新仍 100%）。
 
 - 现状 `client/js/rainSystem.js` 粒子在包围盒 `(±halfSize, 50~heightRange, ±halfSize)` 均匀随机，不认地表。
 - 方案：地形生成后保存可查询的高度网格（复用 5A/5B 的高度数组，按 `(u,v)` 双线性查询即可，不必每帧逐粒子插值，可在粒子重生时查一次）；**高度查询必须读当前 `terrainMesh` 的实时顶点高度（而非 baseline 快照）**，确保 5B 局部形变后粒子仍贴在变形后的坡面上（v3.1 §3.2）；粒子初始与着地重生时 `y = 地面高 + 余量`，`x/z` 限在地形范围内；粒子数/速度随 `S.rainRate` 分档（0/8/25/60 肉眼可分）。
@@ -356,24 +356,24 @@
 
 ### 8.4 阶段 6（新增）：三维植被小树（用户想法②）
 
-**目标**：植被滑杆从「只改 `uSoilC` 和 2D 小树图标」变成「三维地表上真的长出一片随覆盖率增减的低多边形树」。
+> **状态（2027-01-02，含验收修订）**：🟡 已实现待验收（分支 `feat/veg-instancing`，基于 `main` `e735356`，未 commit）。**验收修订**：植被不再铺满全地形，**仅在选中的 A—B 圆形坡体内显示**（未选中 0 棵）；树冠拆为**单球形 / 两球重叠**两类交替。单测 **72/72**（`vegetation3d.test.mjs` 8 条圆域测试）、`npm run build` 通过。真实 Terrarium DEM 泰山（5000 m、`gridSize=128`、`exag=1.5`）实测：未选中 `actualCount=0`；选中 `(0.5,0.5)`、半径 15%（圆心 `(0,0)`、`radiusWorld=750`、`fitBetaRaw≈3.94°`）→ 圆内 `maxCount = candidateSites = 38`，veg 0/30/60/100 → **0/11/23/38** 棵（单球/双球 0+0 / 6+5 / 12+11 / 19+19），最远树距/圆半径 = 0/0.8964/0.9425/0.9463（全部 <0.96 在圆内）；全部可见树贴地最大误差 **≤0.000086** 世界单位（Float32 矩阵舍入精度）；树点最大坡度 29.72°/29.94°/30.67°（均 <50°）；draw call **23→25（树贡献 +2，veg=0 为 0）**；`setVegetation3D` 切换 ≤0.0008 ms；硬件 GPU（ANGLE D3D11，AMD Radeon）30% 圆（150 棵上限）四档 0/45/90/150 棵帧率 **164.2–165.5 fps**（远超 ≥50 fps，SwiftShader 约 10–12 fps 作参考）；两个 mesh `raycast` 均禁用，默认射线会命中 2 个实例而业务命中 0，真实鼠标点击 (1210,741) 后成功改选新坡体、新圆内重新长出 38 棵；5B 形变（(0.5,0.5) 半径 25%，圆内 104 棵，β 3.44°→15.4°）后 **102/104** 棵移位（|Δy|>2，maxDy 506.77），贴地误差最大 0.000154、x/z 漂移 0、`rebuildCount` 不变（298→298，不重抽站点），恢复后 `maxDiffToBeforeY=0`；改 4000 m 重建后无选中 0 棵，再选 15% 圆 veg=30 → 11 棵（6+5）贴地 0.000112。归档见 `docs/screenshots/veg-instancing/README.md` 与 `metrics/s6-results.json`。
 
-**方案**：
+**目标**：植被滑杆从「只改 `uSoilC` 和 2D 小树图标」变成「选中的 A—B 圆形坡体上长出一片随覆盖率增减、树冠形态有变化的低多边形树」。
+
+**方案**（已按验收修订落地）：
 
 1. 新增 `client/js/vegetation3d.js`：
-   - 纯函数 `sampleTreeSites({ gridSize, size, maxCount })`：在网格内按低差异序列（如 Halton/黄金角螺旋 + 抖动）选 `maxCount=150` 个 `(u,v)` 候选点，返回 `[{u,v,x,z,scale,rotY}]`；渲染时 `y = 地表高 × exaggeration`（从 mesh `position` 取，避免重算）；按坡度剔除极陡壁（`aSlopeDeg > 50°` 不长树，更真实）；可单测：所有点 y 等于对应高程、数量随 `veg` 线性。
-   - 渲染：一个 `InstancedMesh`（合并树干圆柱 + 树冠圆锥的 BufferGeometry，用顶点色区分棕/绿；`material = MeshLambertMaterial({vertexColors:true})`）或两个 InstancedMesh（draw call≤2）；树高约 `0.035×size`、树冠半径约 `0.018×size`；`frustumCulled=false` 或按包围球；`mesh.raycast = () => {}` 不挡地形点击；`depthWrite=true` 正常写深度。
-   - 接口：`window.initVegetation3D(scene)`、`window.rebuildVegetation3D(terrainMesh, exaggeration)`（地形重建后重算站点）、`window.setVegetation3D(vegPct)`（只改 `instancedMesh.count = Math.round(maxCount * clamp(veg/100,0,1))`，零重建，单帧内生效）。
-   - **形变后重贴地（v3.1 §3.2）**：树高 y 取自当前 `terrainMesh` 顶点高度；5B 局部形变结束（滑块松开/防抖结束）与「恢复原始地形」后调用 `rebuildVegetation3D`（或仅更新受影响实例矩阵），保证树不悬空不埋地。
-   - 可选开关「仅选中坡体长树」（v3.1 §3.2，答辩植被剧情聚焦更强，不阻塞、先不做）。
-2. 联动：`demoPanel.js::render` 调 `window.setVegetation3D?.(S.veg)`（值变化时才调也可）；`main.js` 地形生成后调 `rebuildVegetation3D`；`demoPanel.js` 在 5B 形变结束时触发 `window.refreshVegetation3D?.()`。
-3. 可选（先不做，标为加分项）：失稳后（`tNow ≥ failT`）选中坡体内的树倾斜/倒伏以示意植被破坏；植被清零（veg=0）时树 `count=0` 与面板「植被全没了」剧情视觉一致。
+   - 纯函数 `vegetationMaxCountForRadius(radiusPct, maxTotal=150) = clamp(round(150*(r/0.30)^2), min(4,150), 150)`（30%→150、25%→104、15%→38、10%→17、5%→4、r≤0→0）；`circleCandidateSite(index, cx, cz, radiusWorld, size=5000)` 单位圆盘 Halton(2,3)+抖动、半径 `R*0.96*sqrt(a)`；`sampleCircleTreeSites({gridSize,size,cx,cz,radiusWorld,maxCount,slopeArray,maxSlopeDeg,marginUV})` 候选池 `maxCount*4`，跳过出地形边界与双线性 `aSlopeDeg>50°` 的陡壁点；`treeShapeForIndex(i)`（偶 single、奇 two）、`vegetationShapeCounts(T)`（`{single:ceil(T/2), two:floor(T/2)}`）、`vegetationTreeCount(vegPct,maxCount)`；`computeTreeTransforms` 输出含 `shape`；`writeTreeMatrices` 偶站写单球 mesh、奇站写双球 mesh。`y` 取当前网格视觉高度（已含 exaggeration，不再重复乘）。
+   - 渲染：两个 `InstancedMesh`（容量各 75）`vegetationTrees3D`（单球冠 `SphereGeometry(0.017*size,7,5)`）与 `vegetationTrees3DTwoSphere`（双球冠 `0.0155*size` + 偏移重叠 `0.0112*size`），树干共用（圆柱 6 边、`trunkH=0.011*size`、`trunkR=0.0032*size`、下沉 `0.0025*size`）；非索引几何逐面算法线，顶点色树干/树冠；`MeshLambertMaterial({vertexColors:true})`；`frustumCulled=false`、`raycast=()=>{}`。
+   - 接口：`window.initVegetation3D(scene)`、`window.rebuildVegetation3D(terrainMesh, exaggeration)`（读 `window.getPatchSelection()` 的圆域重采样站点并写两份矩阵）、`window.refreshVegetation3D()`（圆域未变时只按当前三角面重写 y）、`window.setVegetation3D(vegPct)`（只改两 mesh 的 `count/visible`，零重建）、`window.getVegetationStats()`（含 `countSingle/countTwo/circle/maxCount/candidateSites/drawCallContribution/maxSlopeOnTreesDeg`）。
+2. 联动：`demoPanel.js::render` 调 `window.setVegetation3D(S.veg)`；`main.js` 地形生成后调 `rebuildVegetation3D`；`demoPanel.js` 在 `selectPatchAtUV`（选点）、`clearPatchSelection`（清选）、`patchRadius` input 三处调 `window.rebuildVegetation3D?.()`，`writeMeshArrays` 在 5B 形变/恢复时调 `refreshVegetation3D`。
+3. 暂不做（加分项）：失稳后树倾斜/倒伏；仅在圆内按坡度排除已生效，不做按植被类型替换树种。
 
 **改动文件**：新增 `client/js/vegetation3d.js` + `client/test/vegetation3d.test.mjs`（测试纯函数部分）；`client/js/main.js`（初始化/重建）；`client/js/demoPanel.js`（密度联动）；`client/index.html`（不改 DOM id，必要时只加一句图例说明）。
 
-**验收**：植被滑杆 0/30/60/100 四档截图，可见树数分别约为 0/45/90/150 且全部贴地（抽 20 棵 y 偏差 = 0）；拖滑杆瞬时生效不卡顿（更新耗时 < 1 ms，帧率 ≥ 50 fps）；360° 旋转相机树不悬空；点击地形不被树挡住；5B 形变后再抽取 20 棵验证 y 与新地表偏差 = 0。
+**验收**：未选中坡体无树；选中 A—B 坡体后，veg 0/30/60/100 四档截图，15% 圆内可见树 0/11/23/38 棵（30% 圆 0/45/90/150），全部落在圆内（最远 <0.96R）且贴地（误差 <2×10⁻⁴ 世界单位）；单球冠与双球重叠冠两类树形清晰可辨；拖滑杆瞬时生效不卡顿（更新耗时 < 1 ms，硬件 GPU 帧率 ≥ 50 fps）；360° 旋转相机树不悬空；点击地形不被树挡住；5B 形变后 104 棵树重贴新地表（x/z 不漂移、不重抽站点），恢复后完全复原。
 
-**论文数据**：四档截图；`metrics` JSON：`{vegPct, expectedCount, actualCount, groundErrorMax, updateMs, fps, drawCalls}`。
+**论文数据**：四档截图 + 两类树形近景 + 形变前后截图；`metrics` JSON：`{vegPct, expectedCount, actualCount, countSingle, countTwo, inCircleAll, maxDistRatioToRadius, maxCountInCircle, candidateSites, groundErrorMax, updateMs, fps, drawCalls}`。
 
 ### 8.5 阶段 9（新增）：左侧功能栏拆为可拖动浮动面板（用户想法③）
 
@@ -479,8 +479,8 @@
 | 等高线标注 | 改前（方框遮字/穿地闪烁）/改后（透明描边+遮挡淡出）截图 | `Desktop\65sgq\s8-label-*.png`，待归档 |
 | 阶段 5A 坡体剖面 | 三地选中点 `{elev, slopeDeg, aspect, fitBeta, p70, p90, profileLength}`、剖面 64 点高程 | 待采集 |
 | 阶段 5B 局部形变 | 三地 × 目标坡角(orig∓10°) × k 三档：`fitBetaAfter`、`changedVertices`、`volumeDeltaM3`、`FS<1` 占比改前/改后、圆外顶点最大位移（应为 0） | ✅ 已采集归档：`docs/screenshots/patch-deform/metrics/s5b-results.json`（5% 坡体半径，圆外位移均 0，还原顶点差 0，详见目录 README） |
-| 阶段 5C 雨粒子 | 雨强 0/8/25/60 的粒子数、贴地率（y≥地表 100%）、帧率 | ✅ 已采集（`docs/screenshots/rain-on-slope/metrics/s5c-results.json`）：0/8/25/60 → 0/1600/5000/12000 粒子，贴地率 100%、范围率 100%，CPU 更新 0/0.087/0.513/1.102 ms/帧；5B 形变（5% 半径 22.27°→32.3°）后 groundRate 100%、恢复后 100% |
-| 阶段 6 植被小树 | veg 0/30/60/100 的 `actualCount`、`groundErrorMax`、`updateMs`、`drawCalls`、fps | 待采集 |
+| 阶段 5C 雨粒子 | 雨强 0/8/25/60 的粒子数、贴地率（y≥地表 100%）、帧率 | ✅ 已采集并合并（`docs/screenshots/rain-on-slope/metrics/s5c-results.json`，merge `e735356`）：0/8/25/60 → 0/1600/5000/12000 粒子，贴地率 100%、范围率 100%，CPU 更新 0/0.088/0.428/0.775 ms/帧；5B 形变（5% 半径 22.27°→32.3°）后 groundRate 100%、恢复后 100% |
+| 阶段 6 植被小树 | 未选中/选中圆内四档 `actualCount`（含单球/双球）、`maxDistRatioToRadius`、`groundErrorMax`、`updateMs`、`drawCalls`、fps | ✅ 已采集（`docs/screenshots/veg-instancing/metrics/s6-results.json`，`demSource=terrarium`，**圆域修订版**）：未选中 0 棵；选中 (0.5,0.5) 半径 15% → 圆内上限 38 棵，veg 0/30/60/100 → **0/11/23/38**（单球/双球 0+0 / 6+5 / 12+11 / 19+19），全部在圆内（最远 0.9463R），贴地误差 ≤0.000086（Float32 精度），`setVegetation3D` ≤0.0008 ms，drawCalls 23/25/25/25（树贡献 0/+2），硬件 GPU（D3D11）30% 圆 0/45/90/150 棵 fps = 164.2/165.5/165.4/165.5；5B 形变（25% 圆 104 棵）102 棵移位全部贴地、x/z 漂移 0、站点不重抽（rebuildCount 298→298）、恢复完全复原；4000 m 重建后无选中 0 棵、再选 15% 圆 veg=30 → 11 棵贴地正常 |
 | 阶段 7 失稳冻结 | failT、失稳后 `max|fs(t)−fs(failT)|`（应=0）、小雨场景雨停后 FS 回升值（应 >0） | 待采集 |
 | 阶段 9 浮动面板 | 3D 视口宽度占比（改前 ≈ `(W−380)/W`，改后 100%）、拖拽帧耗时、面板数 4、布局记忆命中 | 待采集 |
 | 阶段 10 免费大模型 | 三条答辩指令日志 `provider=zhipu`、智谱控制台计费=0；改错 key 自动切 DeepSeek；断网走本地规则；可选 50 条指令字段级解析准确率 GLM vs DeepSeek（需固定标注集：指令文本 + 期望字段） | 待采集 |
@@ -547,7 +547,7 @@
 
 - **5B 形变科学口径**：明确是「代表坡面的等效倾斜演示」非实测地形；卫星纹理 UV 随网格，形变只作用于顶点 y → **纹理在形变区沿坡向被纵向拉伸**（不是整体错位）；进入形变自动切 `riskMap` 并记住原模式，恢复后切回原模式（默认仍 `satelliteFs`）；形变截图注明 riskMap 模式。
 - **5B 大模型联动**：`applyDemoCommand` 收到 `beta` 且存在选中坡体 → 同步触发形变；无选中只改面板。
-- **5C / 阶段 6 读当前 mesh**：雨粒子与树的 y 取**当前 `terrainMesh` 顶点高度**而非 baseline；5B 形变结束/恢复后调用 `rebuildVegetation3D` 重贴地；阶段 6 可选「仅选中坡体长树」开关（不阻塞）。
+- **5C / 阶段 6 读当前 mesh**：雨粒子与树的 y 取**当前 `terrainMesh` 顶点高度**而非 baseline；5B 形变结束/恢复后调用 `refreshVegetation3D()`（只按实时三角面重算树高矩阵、不重新抽点，已落地实现）重贴地，选区/地形重新生成时调 `rebuildVegetation3D`；阶段 6 的「仅选中坡体长树」已按验收修订**改为唯一模式**（不选中不长树，圆心 = 选中点、半径 = `patchRadius% × size`，与 A—B 圆环同口径），树冠为单球与双球重叠两类交替。
 - **阶段 9 只改布局**：测绘风配色改版已否决删除（v3.1 §3.3 已确认），只做全屏 3D + 4 个可拖动折叠面板 + 布局记忆/重置，不动配色与控件样式。
 - **编号**：不改编号（手册已引用）；执行顺序以第 9 节执行顺序表与 11.6 为准。
 
@@ -560,8 +560,8 @@
 | 2 | 阶段 10 混元大模型 | ✅ 已合并 | `feat/hunyuan-llm` | `70ffd60`（合并 `760b467`）；原智谱方案备选 |
 | 3 | 阶段 5A 坡体剖面 | ✅ 已合并 | `feat/patch-profile` | `caf9006`；含 FS 曲线量程/坡面 β 联动/读数口径 |
 | 4 | 阶段 5B 局部形变 | ✅ 已合并 | `feat/patch-deform` | 合并 `4283ef1`；含 LLM 指令联动、形变切 riskMap；滑杆按原始 β 自适应量程 ±15°、形变下限 min(orig,2°)；单测 53/53 |
-| 5 | 阶段 5C 雨粒子 | 🟡 已实现待验收 | `feat/rain-on-slope` | 读当前 mesh 实时高度（`terrainHeight.js` + `rainField.js`）；四档雨强实测贴地率 100%、5B 形变后仍贴地；统一全局雨层顶面（不随山体海拔浮动）；单测 64/64，归档 `docs/screenshots/rain-on-slope/` |
-| 6 | 阶段 6 植被小树 | ⬜ | `feat/veg-instancing` | 形变后重贴地 |
+| 5 | 阶段 5C 雨粒子 | ✅ 已合并 | `feat/rain-on-slope` | 提交 `2b910d8` → merge `e735356`（已推送）；读当前 mesh 实时高度（`terrainHeight.js` + `rainField.js`）；四档雨强实测贴地率 100%、5B 形变后仍贴地；统一全局雨层顶面；单测 64/64，归档 `docs/screenshots/rain-on-slope/` |
+| 6 | 阶段 6 植被小树 | 🟡 已实现待验收（圆域修订版） | `feat/veg-instancing` | 两个 InstancedMesh（单球冠 / 双球重叠冠交替，draw call 仅 +2），**仅在选中 A—B 圆形坡体内显示**（未选中 0 棵）、圆半径平方缩放的棵数上限（15%→38、25%→104、30%→150）、veg 0/30/60/100 → 圆内 0/11/23/38、>50° 不长树、不挡点击、形变后重贴地不重抽站点（`refreshVegetation3D`）；单测 72/72，硬件 GPU 164.2–165.5 fps，归档 `docs/screenshots/veg-instancing/` |
 | 7 | 阶段 7 失稳冻结 | ⬜ | `fix/fs-freeze-after-failure` | 独立 |
 | 8 | 阶段 12 对比模式 | ⬜ | `feat/compare-mode` | **必须在 7 之后**；commandParser 链路要补 |
 | 9 | 阶段 9 浮动面板 | ⬜ | `feat/floating-panels` | 只改布局，最后做 |

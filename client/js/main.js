@@ -14,6 +14,7 @@ import './llmPanel.js';
 import { selectionGroundSpans } from './terrainSlope.js';
 import { selectionSideMeters, candidateSatelliteZooms, computeSelectionUvWindow, isPlaceholderImageStats } from './satelliteAlign.js';
 import { createTerrainHeightSampler } from './terrainHeight.js';
+import { initVegetation3D, rebuildVegetation3D } from './vegetation3d.js';
 
 // 共享变量声明 — 通过 window.* 跨模块共享（不使用 let+window 双绑定）
 window.map2d = undefined;
@@ -368,6 +369,8 @@ async function generate3DTerrain() {
     window.controls3d.update();
 
     setupRainParticles();
+    // 阶段 6：地形重建后按当前网格位置与坡度重新生成/贴地植被小树（保留滑块当前覆盖率）
+    rebuildVegetation3D(window.terrainMesh, exaggeration);
     if (window.rainPlaying) {
         window.rainSystemInstance?.setOpacity(1.0);
     }
@@ -401,6 +404,7 @@ async function generate3DTerrain() {
 window.onload = async () => {
     window.initLeafletMap();
     window.initThree();
+    initVegetation3D(window.scene3d);
     window.initRainSystem();
     window.initDemoPanel?.();
     window.initLlmPanel?.();
