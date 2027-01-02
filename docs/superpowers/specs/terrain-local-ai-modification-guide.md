@@ -3,7 +3,7 @@
 > 用法：每个阶段一段提示词，整段复制给本地 AI（如 Cursor / Claude Code / 通义灵码等能改本地仓库的工具），在本地仓库根目录执行。一次只做一个阶段，本地看效果、跑测试，满意再提交，然后做下一阶段。
 > 通用纪律（每段提示词已内含）：先建分支、只改本阶段范围、改完跑 `cd client && npm test && npm run build`、汇报改了哪些文件和关键数值、不要自动合并到 main。
 
-## 阶段状态总览（2026-12-30 更新；详细设计与原因见 `docs/superpowers/plans/2026-12-29-terrain-demo-polish-plan.md`）
+## 阶段状态总览（2027-01-02 更新；详细设计与原因见 `docs/superpowers/plans/2026-12-29-terrain-demo-polish-plan.md`）
 
 | 阶段 | 内容 | 状态 |
 |---|---|---|
@@ -16,8 +16,8 @@
 | 10 | 大模型接入（**已落地：腾讯云 TokenHub 混元 `hy4-flash` 主 + DeepSeek 兜底**） | ✅ 已合并（`70ffd60` → `760b467`；server 单测 20/20，实测 `provider=hunyuan`） |
 | 5A | 坡体点选 + AB 剖面 + 代表坡角（只读，合并原 A′/D） | ✅ 已合并（`fc112ec` → `caf9006`；含 FS 曲线量程、坡面 β 联动、读数口径与答辩素材） |
 | 5B | 局部坡体形变（拖坡角→该山体真变形，含 LLM 指令联动；验收修订：滑杆按原始 β 自适应量程 ±15°、形变下限 min(orig,2°)） | ✅ 已合并 main（`feat/patch-deform` → `4283ef1`；单测 53/53，实测归档 `docs/screenshots/patch-deform/`） |
-| 5C | 雨粒子落到坡面（原 B，读当前 mesh 高度；统一全局雨层顶面） | 🟡 已实现待验收（`feat/rain-on-slope`；单测 64/64，实测归档 `docs/screenshots/rain-on-slope/`） |
-| 6 | 三维植被小树（新增，用户想法②；形变后重贴地） | ⬜ 待办（`feat/veg-instancing`） |
+| 5C | 雨粒子落到坡面（原 B，读当前 mesh 高度；统一全局雨层顶面） | ✅ 已合并并推送（`2b910d8` → merge `e735356`；单测 64/64，实测归档 `docs/screenshots/rain-on-slope/`） |
+| 6 | 三维植被小树（新增，用户想法②；仅选中 A—B 圆域内显示，单球/双球重叠两类树冠，形变后重贴地） | 🟡 已实现待验收（`feat/veg-instancing`；单测 72/72，实测归档 `docs/screenshots/veg-instancing/`） |
 | 7 | 失稳后 FS 曲线冻结（原阶段 6 顺延） | ⬜ 待办（`fix/fs-freeze-after-failure`） |
 | 12 | 对比模式：两组方案 FS 双曲线 + 失稳时刻差 | ⬜ 待办（`feat/compare-mode`），**必须在阶段 7 之后** |
 | 8 | 三维视口相机边界 | ✅ 已合并（`e8ba135`） |
@@ -286,6 +286,7 @@ render3d.js::onCanvasClick 已有 Raycaster，但只更新 measureHeight。
 
 ## 阶段 5C：雨粒子落到坡面（原手册阶段 5 之 B，保留）
 
+> **状态（2027-01-02）**：✅ 已验收、合并并推送 `main`（提交 `2b910d8`，合并提交 `e735356`）。
 > 对应计划书第 8.3 节；与 5B 共用高度查询。
 
 **复制给本地 AI 的提示词：**
@@ -315,42 +316,35 @@ render3d.js::onCanvasClick 已有 Raycaster，但只更新 measureHeight。
 
 ## 阶段 6：三维植被小树（新增，用户想法②：用三维小树体现植被疏密度）
 
+> **状态（2027-01-02，含验收修订）**：🟡 已实现待验收（分支 `feat/veg-instancing`，未 commit）。新增 `client/js/vegetation3d.js` + `client/test/vegetation3d.test.mjs`（8 条圆域测试），改 `main.js / demoPanel.js / package.json`。**验收修订**：植被不铺满全地形，**仅显示在用户选中的 A—B 圆形坡体内**（未选中 0 棵）；树冠拆为**单球形树冠**与**两个球形重叠树冠**两类交替（两个 InstancedMesh）。单测 **72/72**、`npm run build` 通过；真实 Terrarium DEM（泰山 5000 m，`gridSize=128`）实测：未选中 → 0 棵、mesh 不可见；选中 (0.5,0.5)、半径 15%（圆心 (0,0)、`radiusWorld=750`、`fitBetaRaw≈3.94°`）圆内上限 **38 棵**，veg 0/30/60/100 → **0/11/23/38** 棵（单球/双球 0+0 / 6+5 / 12+11 / 19+19），最远树距/圆半径 = 0/0.8964/0.9425/0.9463（全部在圆内），全部可见树贴地最大误差 **≤0.000086** 世界单位（Float32 矩阵精度），树点最大坡度 29.72°/29.94°/30.67°（<50°），draw call **23→25（树贡献 0/+2）**，`setVegetation3D` 切换 ≤0.0008 ms；硬件 GPU（D3D11）30% 圆（上限 150 棵）四档 0/45/90/150 棵帧率 **164.2–165.5 fps**（四档基本持平）；两 mesh `raycast` 禁用，默认射线会命中 2 实例而业务命中 0，真实鼠标点击 (1210,741) 成功改选新坡体（新圆内 38 棵）；5B 形变（25% 圆 104 棵）后 **102/104 棵** 移位（|Δy|>2，maxDy 506.77），贴地最大误差 **0.000154**、x/z 漂移 **0**、站点不重抽（rebuildCount 298→298），恢复原地形 `maxDiffToBeforeY=0`；4000 m 选区重建后无选中 0 棵、再选 15% 圆 veg=30 → 11 棵（6+5）贴地正常。归档见 `docs/screenshots/veg-instancing/README.md`。
 > 对应计划书第 8.4 节。放在 5C 之后做（与 5C 共用高度贴地采样）。
 
-**复制给本地 AI 的提示词：**
+**复制给本地 AI 的提示词（2027-01-02 验收修订版，已执行）：**
 
 ```
-在仓库 terrain-analysis-system 中为三维地形增加植被小树，让「植被覆盖」滑块从数字变成地表上可见的树，
-只做这一件事。先 git checkout -b feat/veg-instancing（基于最新 main），不改 main。
-
-背景：目前植被滑块 S.veg 只影响 uSoilC 根系固土和 2D 剖面图上的小树图标，三维地表没有植被表现。
-Three r128 支持 InstancedMesh。
+在仓库 terrain-analysis-system 中修改三维植被小树（阶段 6，分支 feat/veg-instancing，基于最新 main），只做下面两处修订，不改 main：
+背景：初版已在全地形铺 150 棵锥形树，现按验收意见修订。
 
 要求：
-1. 新增纯函数部分（可单测）：sampleTreeSites({ gridSize, size, maxCount=150 }) 用低差异序列
-   （Halton 或黄金角螺旋 + 抖动）选 150 个 (u,v) 候选点，返回 [{u,v,x,z,scale,rotY}]；
-   渲染时 y 取当前地形网格该点高程 × exaggeration（从 terrainMesh.geometry 查，避免重算）；
-   坡度 aSlopeDeg > 50° 的极陡壁不长树。
-2. 渲染（client/js/vegetation3d.js）：低多边形树（圆柱树干 + 圆锥树冠合并为一个 BufferGeometry，
-   顶点色区分棕色/绿色，MeshLambertMaterial vertexColors），单个 InstancedMesh（或两个，draw call ≤ 2）；
-   树高约 0.035*size、树冠半径约 0.018*size；instancedMesh.raycast = () => {} 不挡测高与选点；
-   深度写入正常，不挡 FS 着色。
-3. 接口：window.initVegetation3D(scene)、window.rebuildVegetation3D(terrainMesh, exaggeration)
-   （地形重建后重算位置）、window.setVegetation3D(vegPct)（只改 instancedMesh.count =
-   Math.round(maxCount * clamp(veg/100, 0, 1))，零重建立即生效）。
-4. 联动：demoPanel.js::render 调 window.setVegetation3D(S.veg)；main.js 地形生成后调 rebuildVegetation3D。
-   **形变后重贴地**：5B 局部形变结束（滑块松开/防抖结束）与「恢复原始地形」后，调用
-   window.rebuildVegetation3D（或只更新受影响实例矩阵），树的 y 始终取自当前 terrainMesh 顶点高度，
-   不得悬空/埋地。可选开关「仅选中坡体长树」（先不做，不阻塞验收）。
-   不要改 shaders.js、slopeModel.js、FS 统计；不要改现有 DOM id。
-5. 单元测试 client/test/vegetation3d.test.mjs（纯函数）：150 个点均在 [0,1]^2；给定高度函数后
-   y 与高程一致；count 随 veg 线性且钳制 0~150。并入 npm test。
-6. 改完运行 cd client && npm test && npm run build，汇报：改动文件、测试结果、
-   植被 0/30/60/100 四档的 {actualCount, groundErrorMax, updateMs, drawCalls, fps} 表格与截图
-   （存 docs/screenshots/veg-instancing/）；另汇报 5B 形变后抽 20 棵树的 y 与新地表偏差（应为 0）。
+1. 植被不铺满全地形：仅当用户选中了 A—B 剖面坡体（getPatchSelection().active 且 patch.radiusPct>0）时，
+   仅在以选中点 (u,v) 为圆心、半径 = patchRadius% * meshSize（与 A—B 圆环高亮同口径）的圆形范围内显示树；
+   未选中/清空选区时不显示任何树（mesh.visible=false，不产生 draw call）。
+   选点（selectPatchAtUV）、改半径（patchRadius 滑杆）、清选（clearPatchSelection）后都要重新采样站点；
+   换地形/重建时按当前选区重新生成。站点用圆盘低差异序列（Halton + 抖动，半径 R*0.96*sqrt(a)），
+   跳过出地形边界和坡度 aSlopeDeg>50° 的点。圆内棵数上限随半径平方缩放：
+   clamp(round(150*(r/0.30)^2), min(4,150), 150)（30%→150、25%→104、15%→38、10%→17、5%→4），
+   实际棵数 = round(maxCount * veg/100)。
+2. 树冠改为两类交替显示：偶数站点=单球形树冠，奇数站点=两个球形重叠树冠；用两个 InstancedMesh
+   （各容量 75）分别渲染，材质/顶点色/非索引逐面法线沿用初版；树干不变。
+   raycast 仍需禁用，frustumCulled=false。
+3. 保留 5B 形变联动：形变/恢复时若圆域未变，只重写实例矩阵 y（不重抽站点、不重建矩阵 x/z）；
+   圆域变化时才重建站点。
+4. 同步更新 client/test/vegetation3d.test.mjs（覆盖圆内站点、半径-棵数上限、两类树形分配、写矩阵）、
+   实测脚本 docs/screenshots/veg-instancing/verify-6.mjs（未选中 0 棵、选中 15% 圆四档、两类树近景、
+   5B 形变/恢复、4000m 重建、硬件 GPU fps）并重跑，汇报量化对比与截图，归档到 docs/screenshots/veg-instancing/。
 ```
 
-**本地验收**：拖「植被覆盖」滑块 0→30→60→100，地表小树数量线性变化、全部贴地、不卡顿；点地形测高/选坡体不被树挡住；切换地区/选区或重建地形后树随新地形重新贴地；5B 局部形变/恢复后树同步贴合新地表。
+**本地验收**：未选坡体时三维地形无树；点选 A—B 坡体后，拖「植被覆盖」滑块 0→30→60→100，树只在 A—B 圆内线性增多（15% 圆 0/11/23/38 棵），两类球形树冠肉眼可辨、全部贴地、不卡顿；点地形测高/选坡体不被树挡住；改圆半径/改选点/重建地形后树随新圆重新分布；5B 局部形变/恢复后树同步贴合新地表且留在圆内。
 
 ---
 
