@@ -3,7 +3,7 @@
 - **日期**: 2026-12-29（**2026-12-30 更新**；同日并入 **v3.1 修订补充**——免费大模型、安全收尾、对比模式、模型说明面板，见第 11 节）
 - **仓库**: `C:\Users\qi\Desktop\65sgq\65上官琦\terrain-analysis-system`
 - **依据**: `docs/superpowers/specs/2026-12-27-landslide-demo-design.md`、`docs/superpowers/specs/terrain-local-ai-modification-guide.md`
-- **当前代码状态**: `main` = `e735356`（阶段 1–4、阶段 10 大模型（含混元与 SCNet 链）、阶段 5A/5B/5C 均已合并并推送，5B 含验收修订 A+B；「立即项」已完成，阶段 1 改前基线写入 `docs/screenshots/demo-polish/metrics/stage1-baseline.json`）。未完成任务的排序见第 5、9、11.6 节（**当前：阶段 6 三维植被小树已实现待验收（`feat/veg-instancing`，含验收修订：仅选中 A—B 圆域内显示 + 单球/双球两类树冠）；下一项：阶段 7 失稳后 FS 曲线冻结**）。
+- **当前代码状态**: `main` = `47d8af5`（阶段 1–4、阶段 10 大模型（含混元与 SCNet 链）、5A/5B/5C、**阶段 6 三维植被小树（含验收修订：仅选中 A—B 圆域显示 + 单球/双球两类树冠）** 均已合并 `main`，其中 5C 及之前已推送远端、阶段 6 合并后尚未推送；「立即项」已完成，阶段 1 改前基线写入 `docs/screenshots/demo-polish/metrics/stage1-baseline.json`）。未完成任务的排序见第 5、9、11.6 节（**当前：阶段 7 失稳后 FS 曲线冻结已实现待验收（`fix/fs-freeze-after-failure`）；下一项：阶段 12 对比模式**）。
 
 ---
 
@@ -23,19 +23,20 @@
 | 阶段 4 | FS 标定收尾：厚度耦合 `f=clamp(1−k(β−βref),0.4,1.25)`、>55° 基岩掩膜、`fsField.js` 与 `FS<1` 面积占比统计 | `feat/fs-calibration` → `fabd18a`（合并 `760b467`） | `docs/screenshots/fs-calibration/` 截图 + metrics |
 | 阶段 10 | 混元（腾讯云 TokenHub `hy4-flash`）为主、DeepSeek 兜底的多供应商 LLM 代理 | `feat/hunyuan-llm` → `70ffd60`（合并 `760b467`） | server 单测 20/20 |
 | 阶段 5A | 三维点选坡体 + A—B 真实剖面 + 代表坡角联动 + 读数口径说明；FS 曲线纵轴自适应、剖面坡面 β 线随滑块旋转 | `feat/patch-profile` → `fc112ec`（合并 `caf9006`） | `docs/screenshots/patch-profile/` + `docs/thesis/fs-reading-and-defense-qa.md` |
+| 阶段 5B | 局部坡体形变：坡角滑块驱动选中山体真实变陡/变缓，AB 剖面/3D FS 着色/FS 曲线同步，一键恢复，LLM beta 联动；滑杆按原始 β 自适应量程 ±15° | `feat/patch-deform` → 合并 `4283ef1` | `docs/screenshots/patch-deform/metrics/s5b-results.json` + README |
+| 阶段 5C | 降雨粒子落到坡面（读当前 mesh 实时高度）、统一全局雨层顶面、四档雨强密度/速度可分 | `feat/rain-on-slope` → `2b910d8`（合并 `e735356`，已推送） | `docs/screenshots/rain-on-slope/metrics/s5c-results.json` + README |
+| 阶段 6 | 三维植被小树（验收修订版）：仅在选中 A—B 圆形坡体内显示、棵数上限随圆半径平方缩放、单球/双球重叠两类树冠、5B 形变后重贴地不重抽站点 | `feat/veg-instancing` → `353ff09`（合并 `47d8af5`，未推送） | `docs/screenshots/veg-instancing/metrics/s6-results.json` + 9 张截图 + README |
 
 ### 🟡 已实现、待验收提交
 
-（无）
+| 阶段 | 分支 | 状态 / 归档 |
+|---|---|---|
+| 阶段 7 失稳后 FS 曲线冻结 | `fix/fs-freeze-after-failure` | 已实现待验收：首次 `fs<1` 定格（fs/m/u 不再变化）、播放自动停在 failT、失稳段红色水平虚线 +「已失稳」标记与读数、8mm/h 小雨仍回升；单测 75/75，实测 `docs/screenshots/fs-freeze-after-failure/`（`s7-results.json` + 5 张截图） |
 
 ### ⬜ 未完成（按建议执行顺序排列，详见第 5、9、11.6 节）
 
 | 序 | 新阶段 | 内容 | 来源 | 依赖 | 建议分支 |
 |---|---|---|---|---|---|
-| 1 | **5B** | 局部坡体形变：拖动「坡角」滑块，被选中那一块山体真实变陡/变缓，AB 剖面、3D FS 着色、FS 曲线同步；可一键恢复；含大模型 beta 指令联动 | 用户想法①后半 + v3.1 §3.1 | 依赖 5A 的选中态与剖面采样 | `feat/patch-deform` |
-| 4 | **5C** | 降雨粒子落到坡面上（读当前 mesh 高度，非 baseline）；粒子数/速度随演示雨强分档 | 原手册阶段 5 之 B | 可复用 5A 的高度采样 | `feat/rain-on-slope` |
-| 5 | **6（新增）** | 三维植被小树：InstancedMesh 低多边形树，**仅在选中的 A—B 圆形坡体内**显示，数量随「植被覆盖」滑块 0–100% 变化；树冠分**单球形 / 两球重叠**两类交替；5B 形变后重新贴地 | 用户想法② + 验收修订 | 依赖 5A 选中态圆域与地形高度查询（与 5C 同源） | `feat/veg-instancing` |
-| 6 | **7（原 6 顺延）** | FS 失稳后冻结：首次 `FS<1` 后曲线/读数定格不再回升，播放自动停在失稳时刻 | 原手册阶段 6 | 独立 | `fix/fs-freeze-after-failure` |
 | 7 | **12（新增）** | 对比模式：两组方案 FS 曲线同屏双线 + 失稳时刻差（含 commandParser/proxy prompt/applyDemoCommand/drawChart 全链路） | v3.1 审查 §2.3 + 设计文档二期候选 | **必须排在阶段 7 之后**（冻结改动 FS 序列，先做会返工） | `feat/compare-mode` |
 | 8 | **9（新增）** | 左侧功能栏拆为可拖动浮动面板：4 个区块浮在三维视口上层、可拖拽/折叠/记忆布局/重置，3D 视口铺满全屏；只改布局不改配色 | 用户想法③ | 排最后，避免与 5A/5B/6 的侧栏 DOM 改动冲突 | `feat/floating-panels` |
 | 9 | **11（新增）** | 安全收尾：`/api/proxy/ai` 加 IP 限流 + 仅本地 CORS 收紧（key 轮换提前当场做，见下） | v3.1 审查 §2.2 | 答辩前 | `chore/proxy-security` |
@@ -356,7 +357,7 @@
 
 ### 8.4 阶段 6（新增）：三维植被小树（用户想法②）
 
-> **状态（2027-01-02，含验收修订）**：🟡 已实现待验收（分支 `feat/veg-instancing`，基于 `main` `e735356`，未 commit）。**验收修订**：植被不再铺满全地形，**仅在选中的 A—B 圆形坡体内显示**（未选中 0 棵）；树冠拆为**单球形 / 两球重叠**两类交替。单测 **72/72**（`vegetation3d.test.mjs` 8 条圆域测试）、`npm run build` 通过。真实 Terrarium DEM 泰山（5000 m、`gridSize=128`、`exag=1.5`）实测：未选中 `actualCount=0`；选中 `(0.5,0.5)`、半径 15%（圆心 `(0,0)`、`radiusWorld=750`、`fitBetaRaw≈3.94°`）→ 圆内 `maxCount = candidateSites = 38`，veg 0/30/60/100 → **0/11/23/38** 棵（单球/双球 0+0 / 6+5 / 12+11 / 19+19），最远树距/圆半径 = 0/0.8964/0.9425/0.9463（全部 <0.96 在圆内）；全部可见树贴地最大误差 **≤0.000086** 世界单位（Float32 矩阵舍入精度）；树点最大坡度 29.72°/29.94°/30.67°（均 <50°）；draw call **23→25（树贡献 +2，veg=0 为 0）**；`setVegetation3D` 切换 ≤0.0008 ms；硬件 GPU（ANGLE D3D11，AMD Radeon）30% 圆（150 棵上限）四档 0/45/90/150 棵帧率 **164.2–165.5 fps**（远超 ≥50 fps，SwiftShader 约 10–12 fps 作参考）；两个 mesh `raycast` 均禁用，默认射线会命中 2 个实例而业务命中 0，真实鼠标点击 (1210,741) 后成功改选新坡体、新圆内重新长出 38 棵；5B 形变（(0.5,0.5) 半径 25%，圆内 104 棵，β 3.44°→15.4°）后 **102/104** 棵移位（|Δy|>2，maxDy 506.77），贴地误差最大 0.000154、x/z 漂移 0、`rebuildCount` 不变（298→298，不重抽站点），恢复后 `maxDiffToBeforeY=0`；改 4000 m 重建后无选中 0 棵，再选 15% 圆 veg=30 → 11 棵（6+5）贴地 0.000112。归档见 `docs/screenshots/veg-instancing/README.md` 与 `metrics/s6-results.json`。
+> **状态（2027-01-02）**：✅ 已合并 `main`（`353ff09` → merge `47d8af5`，含验收修订；尚未推送远端）。单测 **72/72**（`vegetation3d.test.mjs` 8 条圆域测试）、`npm run build` 通过。真实 Terrarium DEM 泰山（5000 m、`gridSize=128`、`exag=1.5`）实测：未选中 `actualCount=0`；选中 `(0.5,0.5)`、半径 15%（圆心 `(0,0)`、`radiusWorld=750`、`fitBetaRaw≈3.94°`）→ 圆内 `maxCount = candidateSites = 38`，veg 0/30/60/100 → **0/11/23/38** 棵（单球/双球 0+0 / 6+5 / 12+11 / 19+19），最远树距/圆半径 = 0/0.8964/0.9425/0.9463（全部 <0.96 在圆内）；全部可见树贴地最大误差 **≤0.000086** 世界单位（Float32 矩阵舍入精度）；树点最大坡度 29.72°/29.94°/30.67°（均 <50°）；draw call **23→25（树贡献 +2，veg=0 为 0）**；`setVegetation3D` 切换 ≤0.0008 ms；硬件 GPU（ANGLE D3D11，AMD Radeon）30% 圆（150 棵上限）四档 0/45/90/150 棵帧率 **164.2–165.5 fps**（远超 ≥50 fps，SwiftShader 约 10–12 fps 作参考）；两个 mesh `raycast` 均禁用，默认射线会命中 2 个实例而业务命中 0，真实鼠标点击 (1210,741) 后成功改选新坡体、新圆内重新长出 38 棵；5B 形变（(0.5,0.5) 半径 25%，圆内 104 棵，β 3.44°→15.4°）后 **102/104** 棵移位（|Δy|>2，maxDy 506.77），贴地误差最大 0.000154、x/z 漂移 0、`rebuildCount` 不变（298→298，不重抽站点），恢复后 `maxDiffToBeforeY=0`；改 4000 m 重建后无选中 0 棵，再选 15% 圆 veg=30 → 11 棵（6+5）贴地 0.000112。归档见 `docs/screenshots/veg-instancing/README.md` 与 `metrics/s6-results.json`。
 
 **目标**：植被滑杆从「只改 `uSoilC` 和 2D 小树图标」变成「选中的 A—B 圆形坡体上长出一片随覆盖率增减、树冠形态有变化的低多边形树」。
 
@@ -481,7 +482,7 @@
 | 阶段 5B 局部形变 | 三地 × 目标坡角(orig∓10°) × k 三档：`fitBetaAfter`、`changedVertices`、`volumeDeltaM3`、`FS<1` 占比改前/改后、圆外顶点最大位移（应为 0） | ✅ 已采集归档：`docs/screenshots/patch-deform/metrics/s5b-results.json`（5% 坡体半径，圆外位移均 0，还原顶点差 0，详见目录 README） |
 | 阶段 5C 雨粒子 | 雨强 0/8/25/60 的粒子数、贴地率（y≥地表 100%）、帧率 | ✅ 已采集并合并（`docs/screenshots/rain-on-slope/metrics/s5c-results.json`，merge `e735356`）：0/8/25/60 → 0/1600/5000/12000 粒子，贴地率 100%、范围率 100%，CPU 更新 0/0.088/0.428/0.775 ms/帧；5B 形变（5% 半径 22.27°→32.3°）后 groundRate 100%、恢复后 100% |
 | 阶段 6 植被小树 | 未选中/选中圆内四档 `actualCount`（含单球/双球）、`maxDistRatioToRadius`、`groundErrorMax`、`updateMs`、`drawCalls`、fps | ✅ 已采集（`docs/screenshots/veg-instancing/metrics/s6-results.json`，`demSource=terrarium`，**圆域修订版**）：未选中 0 棵；选中 (0.5,0.5) 半径 15% → 圆内上限 38 棵，veg 0/30/60/100 → **0/11/23/38**（单球/双球 0+0 / 6+5 / 12+11 / 19+19），全部在圆内（最远 0.9463R），贴地误差 ≤0.000086（Float32 精度），`setVegetation3D` ≤0.0008 ms，drawCalls 23/25/25/25（树贡献 0/+2），硬件 GPU（D3D11）30% 圆 0/45/90/150 棵 fps = 164.2/165.5/165.4/165.5；5B 形变（25% 圆 104 棵）102 棵移位全部贴地、x/z 漂移 0、站点不重抽（rebuildCount 298→298）、恢复完全复原；4000 m 重建后无选中 0 棵、再选 15% 圆 veg=30 → 11 棵贴地正常 |
-| 阶段 7 失稳冻结 | failT、失稳后 `max|fs(t)−fs(failT)|`（应=0）、小雨场景雨停后 FS 回升值（应 >0） | 待采集 |
+| 阶段 7 失稳冻结 | failT、失稳后 `max|fs(t)−fs(failT)|`（应=0）、小雨场景雨停后 FS 回升值（应 >0） | ✅ 已采集（`docs/screenshots/fs-freeze-after-failure/metrics/s7-results.json`，`demSource=terrarium`）：默认 25mm/h 剧情 `failT=17.0h`（与改前一致）、`fsAtFail=0.9994`（m=0.7335、u=18.112），失稳后 551/721 点 `failed=true` 且 `fs/m/u` 最大漂移均 **0**（24h/48h/72h FS 全为 0.9994，不再回升）；8mm/h 小雨 `failT=null`，24h→48h→72h FS = 1.1599→1.1699→1.1794（回升 +0.0195）；面板播放自动停在 17.0h（FS 大数字 0.999 / 已失稳 / 「已于 17.0 小时失稳（曲线已冻结）」/ 按钮「▶ 重新播放」/ 雨粒子停），再点播放从 0 重播；5 张截图；`consoleErrors=0` |
 | 阶段 9 浮动面板 | 3D 视口宽度占比（改前 ≈ `(W−380)/W`，改后 100%）、拖拽帧耗时、面板数 4、布局记忆命中 | 待采集 |
 | 阶段 10 免费大模型 | 三条答辩指令日志 `provider=zhipu`、智谱控制台计费=0；改错 key 自动切 DeepSeek；断网走本地规则；可选 50 条指令字段级解析准确率 GLM vs DeepSeek（需固定标注集：指令文本 + 期望字段） | 待采集 |
 | 阶段 11 安全收尾 | 限流触发阈值与 429 返回、CORS 仅 localhost 验证、key 轮换记录（时间，不写 key） | 待采集 |
@@ -561,8 +562,8 @@
 | 3 | 阶段 5A 坡体剖面 | ✅ 已合并 | `feat/patch-profile` | `caf9006`；含 FS 曲线量程/坡面 β 联动/读数口径 |
 | 4 | 阶段 5B 局部形变 | ✅ 已合并 | `feat/patch-deform` | 合并 `4283ef1`；含 LLM 指令联动、形变切 riskMap；滑杆按原始 β 自适应量程 ±15°、形变下限 min(orig,2°)；单测 53/53 |
 | 5 | 阶段 5C 雨粒子 | ✅ 已合并 | `feat/rain-on-slope` | 提交 `2b910d8` → merge `e735356`（已推送）；读当前 mesh 实时高度（`terrainHeight.js` + `rainField.js`）；四档雨强实测贴地率 100%、5B 形变后仍贴地；统一全局雨层顶面；单测 64/64，归档 `docs/screenshots/rain-on-slope/` |
-| 6 | 阶段 6 植被小树 | 🟡 已实现待验收（圆域修订版） | `feat/veg-instancing` | 两个 InstancedMesh（单球冠 / 双球重叠冠交替，draw call 仅 +2），**仅在选中 A—B 圆形坡体内显示**（未选中 0 棵）、圆半径平方缩放的棵数上限（15%→38、25%→104、30%→150）、veg 0/30/60/100 → 圆内 0/11/23/38、>50° 不长树、不挡点击、形变后重贴地不重抽站点（`refreshVegetation3D`）；单测 72/72，硬件 GPU 164.2–165.5 fps，归档 `docs/screenshots/veg-instancing/` |
-| 7 | 阶段 7 失稳冻结 | ⬜ | `fix/fs-freeze-after-failure` | 独立 |
+| 6 | 阶段 6 植被小树 | ✅ 已合并 | `feat/veg-instancing` | 提交 `353ff09` → merge `47d8af5`（未推送）；圆域修订版：两个 InstancedMesh（单球冠 / 双球重叠冠交替，draw call 仅 +2），**仅在选中 A—B 圆形坡体内显示**（未选中 0 棵）、圆半径平方缩放的棵数上限（15%→38、25%→104、30%→150）、veg 0/30/60/100 → 圆内 0/11/23/38、>50° 不长树、不挡点击、形变后重贴地不重抽站点（`refreshVegetation3D`）；单测 72/72，硬件 GPU 164.2–165.5 fps，归档 `docs/screenshots/veg-instancing/` |
+| 7 | 阶段 7 失稳冻结 | 🟡 已实现待验收 | `fix/fs-freeze-after-failure` | 首次 `fs<1` 定格（fs/m/u 冻结 + `failed` 标记）、失稳段红色水平虚线 +「已失稳 17.0h」+ 红点/竖虚线、播放自动停在 failT 且雨粒子清空、再点播放从 0 重播、8mm/h 小雨仍回升；单测 75/75，归档 `docs/screenshots/fs-freeze-after-failure/` |
 | 8 | 阶段 12 对比模式 | ⬜ | `feat/compare-mode` | **必须在 7 之后**；commandParser 链路要补 |
 | 9 | 阶段 9 浮动面板 | ⬜ | `feat/floating-panels` | 只改布局，最后做 |
 | 10 | 阶段 11 限流/CORS + 阶段 13 公式面板 | ⬜ | `chore/proxy-security`、`feat/model-notes-panel` | 答辩前；key 轮换已在 0 完成 |

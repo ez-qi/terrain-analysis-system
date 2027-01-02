@@ -17,8 +17,8 @@
 | 5A | 坡体点选 + AB 剖面 + 代表坡角（只读，合并原 A′/D） | ✅ 已合并（`fc112ec` → `caf9006`；含 FS 曲线量程、坡面 β 联动、读数口径与答辩素材） |
 | 5B | 局部坡体形变（拖坡角→该山体真变形，含 LLM 指令联动；验收修订：滑杆按原始 β 自适应量程 ±15°、形变下限 min(orig,2°)） | ✅ 已合并 main（`feat/patch-deform` → `4283ef1`；单测 53/53，实测归档 `docs/screenshots/patch-deform/`） |
 | 5C | 雨粒子落到坡面（原 B，读当前 mesh 高度；统一全局雨层顶面） | ✅ 已合并并推送（`2b910d8` → merge `e735356`；单测 64/64，实测归档 `docs/screenshots/rain-on-slope/`） |
-| 6 | 三维植被小树（新增，用户想法②；仅选中 A—B 圆域内显示，单球/双球重叠两类树冠，形变后重贴地） | 🟡 已实现待验收（`feat/veg-instancing`；单测 72/72，实测归档 `docs/screenshots/veg-instancing/`） |
-| 7 | 失稳后 FS 曲线冻结（原阶段 6 顺延） | ⬜ 待办（`fix/fs-freeze-after-failure`） |
+| 6 | 三维植被小树（新增，用户想法②；仅选中 A—B 圆域内显示，单球/双球重叠两类树冠，形变后重贴地） | ✅ 已合并 main：`47d8af5`（提交 `353ff09`；单测 72/72，实测归档 `docs/screenshots/veg-instancing/`；未推送远端） |
+| 7 | 失稳后 FS 曲线冻结（原阶段 6 顺延） | 🟡 已实现待验收（`fix/fs-freeze-after-failure`；单测 75/75，实测归档 `docs/screenshots/fs-freeze-after-failure/`） |
 | 12 | 对比模式：两组方案 FS 双曲线 + 失稳时刻差 | ⬜ 待办（`feat/compare-mode`），**必须在阶段 7 之后** |
 | 8 | 三维视口相机边界 | ✅ 已合并（`e8ba135`） |
 | 9 | 左侧功能栏浮动可拖动（新增，用户想法③；只改布局不改配色） | ⬜ 最后做（`feat/floating-panels`） |
@@ -349,6 +349,9 @@ render3d.js::onCanvasClick 已有 Raycaster，但只更新 measureHeight。
 ---
 
 ## 阶段 7：失稳后曲线冻结（FS 跌破 1 后不再继续变化）【原阶段 6 顺延】
+
+> **状态（2027-01-02）**：🟡 已实现待验收（分支 `fix/fs-freeze-after-failure`，基于 `main` `47d8af5`，未 commit）。改 `client/js/slopeModel.js`（首次 `fs<1` 记录 `failT` 与快照 `{m,u,fs}`，此后 `series` 点 `fs/m/u` 冻结并带 `failed:true`；判定条件、0.1h 步长、公式与 `SCENARIOS` 未变）、`client/js/demoPanel.js`（失稳段红色水平虚线 + 失稳点红点/竖虚线 + 文字「已失稳 17.0h」；读数区 `0.999`/`已失稳`/「已于 17.0 小时失稳（曲线已冻结）」；播放到 failT 自动停在 failT、清雨粒子、按钮「▶ 重新播放」，再点播放从 0 重播；`getDemoState` 增 `tNow/fsAtFail`）。单测 **75/75**（原有 6 条未改全过 + 新增 3 条冻结/小雨回升/failT 首越断言）、`npm run build` 通过。实测（泰山 Terrarium DEM，无头 Chrome，`consoleErrors=0`）：默认 25mm/h 剧情 `failT=17.0h`（与改前一致）、`fsAtFail=0.9994`（m=0.7335、u=18.112），失稳后 551/721 点 `failed=true` 且 `max|Δfs|=max|Δm|=max|Δu|=0`（24/48/72h FS 全 0.9994，不再回升）；面板自动停在 17h（FS 大数字 0.999、已失稳、▶ 重新播放、雨粒子停），再点播放从 0 重播（2s 时 t=2h 播放中）；8mm/h 小雨 `failT=null`，24→48→72h FS 1.1599→1.1699→1.1794（回升 +0.0195，教学点保留）。**口径注意**：旧版「最低 FS 0.88 @24h、72h 回升到 0.93」是失稳后继续推饱和度的产物；按本阶段「首次 fs<1 即定格」规则，新最低 FS = 失稳时刻值 0.9994（0.88 不再出现）。归档见 `docs/screenshots/fs-freeze-after-failure/README.md` 与 `metrics/s7-results.json`。
+> 对应计划书第 10 节指标表阶段 7 行与 11.6 排期表。
 
 **背景**：`client/js/slopeModel.js` 的 `simulateSlope` 在 `failT`（首次 FS<1）之后仍继续迭代饱和度 m：雨停或开排水后 m 下降，FS 会重新回升，界面上表现为 FS 曲线在失稳后继续上升/波动。但物理上 FS<1 意味着边坡已经失稳滑动，此后的降雨—入渗—强度链条对「这个已经滑掉的坡」不再适用；教学演示里失稳后曲线应定格在失稳时刻的数值（水平线 + 失稳标记），不应出现失稳后回升。注意保留原有教学点：**未失稳**（全程 FS≥1）的边坡雨停后 FS 仍缓慢恢复，这一条不受本阶段影响。
 
